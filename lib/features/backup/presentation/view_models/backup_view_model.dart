@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/database_provider.dart';
 import '../../domain/models/auto_backup_frequency.dart';
+import '../../domain/models/backup_export_format.dart';
 import '../../domain/models/backup_file_info.dart';
 import '../../domain/models/backup_failure.dart';
 import '../../domain/models/backup_summary.dart';
@@ -97,19 +98,38 @@ class BackupViewModel extends StateNotifier<BackupUiState> {
     );
   }
 
-  Future<void> createManualBackup() async {
+  Future<void> createManualBackup({BackupExportOptions? options}) async {
     if (state.isBusy) return;
+
+    final selectedOptions =
+        options ??
+        BackupExportOptions(
+          formats: const {BackupExportFormat.fynza},
+          includeUserData: true,
+        );
+    if (selectedOptions.formats.isEmpty) {
+      state = state.copyWith(
+        userErrorMessage: 'Select at least one backup format.',
+      );
+      return;
+    }
 
     state = state.copyWith(
       isBusy: true,
-      busyStatus: 'Creating backup...',
+      busyStatus: 'Creating ZIP backup...',
       clearError: true,
       clearSuccess: true,
     );
 
     try {
-      final bytes = await _repository.createBackupBytes();
-      final fileName = await _workflowRepository.saveManualBackup(bytes);
+      final bytes = await _repository.createBackupArchive(
+        formats: selectedOptions.formats,
+        includeUserData: selectedOptions.includeUserData,
+      );
+      final fileName = await _workflowRepository.saveManualBackup(
+        bytes,
+        extension: 'zip',
+      );
       if (fileName == null) {
         // User cancelled picker -> silent no-op
         state = state.copyWith(isBusy: false, clearBusyStatus: true);
@@ -119,7 +139,7 @@ class BackupViewModel extends StateNotifier<BackupUiState> {
       state = state.copyWith(
         isBusy: false,
         clearBusyStatus: true,
-        successMessage: 'Backup saved: $fileName',
+        successMessage: 'Created backup archive: $fileName.',
       );
     } on BackupFailure catch (e) {
       state = state.copyWith(

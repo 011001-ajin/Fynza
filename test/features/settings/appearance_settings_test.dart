@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/native.dart';
+import 'package:fynza/core/di/database_provider.dart' show databaseProvider;
 import 'package:fynza/core/services/currency_service.dart';
 import 'package:fynza/core/services/custom_font_service.dart';
 import 'package:fynza/core/services/dynamic_color_service.dart';
 import 'package:fynza/core/services/theme_service.dart';
 import 'package:fynza/core/theme/app_theme.dart';
+import 'package:fynza/data/db/app_database.dart';
 import 'package:fynza/features/dashboard/presentation/view_models/dashboard_notifier.dart';
 import 'package:fynza/features/dashboard/presentation/views/dashboard_screen.dart';
 import 'package:fynza/features/dashboard/presentation/widgets/dashboard_chart.dart';
@@ -575,21 +578,49 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final prefs = await SharedPreferences.getInstance();
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(database),
+          ],
           child: const _SettingsTestApp(),
         ),
       );
       await _pumpUi(tester);
 
-      // Verify Appearance appears below Currency Setting and above Data & Storage
+      // Verify Appearance appears above Data, with export below Data and storage.
       final currencyY = tester.getTopLeft(find.text('Currency Setting')).dy;
       final appearanceY = tester.getTopLeft(find.text('Appearance')).dy;
-      final storageY = tester.getTopLeft(find.text('Data & Storage')).dy;
+      final dataY = tester.getTopLeft(find.text('Data')).dy;
+      final dataAndStorageY = tester
+          .getTopLeft(find.text('Data and storage'))
+          .dy;
+      final importY = tester.getTopLeft(find.text('Import transactions')).dy;
+      final reportY = tester
+          .getTopLeft(find.text('Export financial report'))
+          .dy;
       expect(appearanceY, greaterThan(currencyY));
-      expect(storageY, greaterThan(appearanceY));
+      expect(dataY, greaterThan(appearanceY));
+      expect(dataAndStorageY, greaterThan(dataY));
+      expect(importY, greaterThan(dataAndStorageY));
+      expect(reportY, greaterThan(importY));
+
+      await tester.tap(find.text('Import transactions'));
+      await _pumpUi(tester);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Import transactions'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Choose CSV or XLSX file'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _pumpUi(tester);
 
       // Initially follows system
       MaterialApp app = tester.widget<MaterialApp>(find.byType(MaterialApp));

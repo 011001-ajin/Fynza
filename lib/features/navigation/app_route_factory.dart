@@ -7,6 +7,7 @@ import '../backup/presentation/views/data_and_storage_view.dart';
 import '../budget/presentation/views/budget_screen.dart';
 import '../categories/presentation/views/categories_screen.dart';
 import '../dashboard/presentation/views/spending_breakdown_screen.dart';
+import '../reports/presentation/views/report_export_view.dart';
 import '../transactions/presentation/views/transaction_form_screen.dart';
 
 class AppRouteFactory {
@@ -20,6 +21,7 @@ class AppRouteFactory {
       AppRouteNames.captureInbox => const CaptureInboxView(),
       AppRouteNames.autoCaptureSettings => const AutoCaptureSettingsView(),
       AppRouteNames.dataAndStorage => const DataAndStorageView(),
+      AppRouteNames.reportExport => const ReportExportView(),
       AppRouteNames.spendingBreakdown => _spendingBreakdown(settings.arguments),
       _ => null,
     };

@@ -14,6 +14,10 @@ import '../../../../shared/models/app_currency.dart';
 import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/auto_capture_enabled_provider.dart';
 import '../../../../shared/providers/theme_provider.dart';
+import '../../../../core/di/database_provider.dart'
+    show transactionImportRepositoryProvider;
+import '../../../../features/transaction_import/domain/models/transaction_import.dart';
+import '../../../../features/transaction_import/presentation/widgets/transaction_import_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -30,6 +34,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isScreenLayoutsExpanded = false;
   bool _isStatsExpanded = false;
   bool _isPickingFont = false;
+
+  Future<void> _openTransactionImportDialog() async {
+    final result = await showDialog<TransactionImportResult>(
+      context: context,
+      builder: (_) => TransactionImportDialog(
+        repository: ref.read(transactionImportRepositoryProvider),
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    final message = result.skippedDuplicateCount == 0
+        ? 'Imported ${result.importedCount} transactions.'
+        : 'Imported ${result.importedCount} transactions; skipped ${result.skippedDuplicateCount} possible duplicates.';
+    ref
+        .read(appAlertProvider.notifier)
+        .show(message, tone: AppAlertTone.success);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -675,13 +696,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            const _SectionHeader(label: 'Data & Storage'),
+            const _SectionHeader(label: 'Data'),
             Card(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: ListTile(
                 leading: Icon(
                   Icons.storage_rounded,
                   color: theme.colorScheme.primary,
+                ),
+                titleTextStyle: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
                 title: const Text('Data and storage'),
                 subtitle: const Text('Backup, restore, and automatic backups'),
@@ -690,6 +717,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Navigator.of(
                     context,
                   ).pushNamed<void>(AppRouteNames.dataAndStorage);
+                },
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: ListTile(
+                leading: Icon(
+                  Icons.table_view_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                titleTextStyle: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                title: const Text('Import transactions'),
+                subtitle: const Text(
+                  'Import CSV or Excel files from Google Sheets or LibreOffice',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openTransactionImportDialog,
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: ListTile(
+                leading: Icon(
+                  Icons.picture_as_pdf_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                titleTextStyle: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                title: const Text('Export financial report'),
+                subtitle: const Text(
+                  'Share a PDF with monthly charts and transactions',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(
+                    context,
+                  ).pushNamed<void>(AppRouteNames.reportExport);
                 },
               ),
             ),
@@ -702,6 +775,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: Icon(
                     Icons.sms_outlined,
                     color: theme.colorScheme.primary,
+                  ),
+                  titleTextStyle: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   title: const Text('Auto-capture transactions'),
                   subtitle: Text(
@@ -726,6 +805,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 leading: Icon(
                   Icons.info_outline,
                   color: theme.colorScheme.primary,
+                ),
+                titleTextStyle: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
                 title: const Text('Fynza'),
                 subtitle: const Text('Expense tracker — v1.0.0'),

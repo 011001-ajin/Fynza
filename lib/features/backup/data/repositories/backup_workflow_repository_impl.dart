@@ -30,8 +30,13 @@ class BackupWorkflowRepositoryImpl implements BackupWorkflowRepository {
   DateTime? getLastAutoBackupAt() => _preferences.getLastAutoBackupAt();
 
   @override
-  Future<String?> saveManualBackup(Uint8List bytes) async {
-    final fileName = _fileNameGenerator.generateManualFileName();
+  Future<String?> saveManualBackup(
+    Uint8List bytes, {
+    String extension = 'expbak',
+  }) async {
+    final fileName = _fileNameGenerator.generateManualFileName(
+      extension: extension,
+    );
     final path = await FilePicker.platform.saveFile(
       dialogTitle: 'Save backup file',
       fileName: fileName,

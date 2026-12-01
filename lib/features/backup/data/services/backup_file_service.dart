@@ -59,10 +59,13 @@ class BackupFileService implements BackupFileNameGenerator {
 
   /// Generates manual backup file name.
   @override
-  String generateManualFileName([DateTime? time]) {
+  String generateManualFileName({
+    DateTime? time,
+    String extension = BackupSerializer.backupExtension,
+  }) {
     final now = time ?? DateTime.now();
     final formatted = _fileDateFormatter.format(now);
-    return '${appSlug}_$formatted.${BackupSerializer.backupExtension}';
+    return '${appSlug}_$formatted.$extension';
   }
 
   /// Generates automatic backup file name.

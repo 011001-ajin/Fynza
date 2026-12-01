@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fynza/features/backup/domain/models/auto_backup_frequency.dart';
+import 'package:fynza/features/backup/domain/models/backup_export_format.dart';
 import 'package:fynza/features/backup/domain/models/backup_file_info.dart';
 import 'package:fynza/features/backup/domain/models/backup_failure.dart';
 import 'package:fynza/features/backup/domain/models/picked_backup.dart';
@@ -13,12 +14,48 @@ import 'package:fynza/features/backup/presentation/view_models/backup_view_model
 class FakeBackupRepository implements BackupRepository {
   bool shouldFailRestore = false;
   bool shouldFailCreate = false;
+  Set<BackupExportFormat>? requestedFormats;
+  bool? requestedUserData;
 
   @override
-  Future<Uint8List> createBackupBytes({String appVersion = '1.0.0'}) async {
+  Future<Uint8List> createBackupBytes({
+    String appVersion = '1.0.0',
+    BackupExportFormat format = BackupExportFormat.fynza,
+    bool includeUserData = true,
+  }) async {
     if (shouldFailCreate) {
       throw const StorageErrorFailure('Disk full');
     }
+    return Uint8List.fromList([1, 2, 3]);
+  }
+
+  @override
+  Future<Map<BackupExportFormat, Uint8List>> createBackupFiles({
+    required Set<BackupExportFormat> formats,
+    bool includeUserData = true,
+    String appVersion = '1.0.0',
+  }) async {
+    if (shouldFailCreate) {
+      throw const StorageErrorFailure('Disk full');
+    }
+    requestedFormats = formats;
+    requestedUserData = includeUserData;
+    return {
+      for (final format in formats) format: Uint8List.fromList([1, 2, 3]),
+    };
+  }
+
+  @override
+  Future<Uint8List> createBackupArchive({
+    required Set<BackupExportFormat> formats,
+    bool includeUserData = true,
+    String appVersion = '1.0.0',
+  }) async {
+    if (shouldFailCreate) {
+      throw const StorageErrorFailure('Disk full');
+    }
+    requestedFormats = formats;
+    requestedUserData = includeUserData;
     return Uint8List.fromList([1, 2, 3]);
   }
 
@@ -61,6 +98,7 @@ class FakeBackupRepository implements BackupRepository {
 
 class FakeBackupWorkflowRepository implements BackupWorkflowRepository {
   AutoBackupFrequency frequency = AutoBackupFrequency.every12Hours;
+  String? savedExtension;
 
   @override
   AutoBackupFrequency getFrequency() => frequency;
@@ -69,7 +107,13 @@ class FakeBackupWorkflowRepository implements BackupWorkflowRepository {
   DateTime? getLastAutoBackupAt() => null;
 
   @override
-  Future<String?> saveManualBackup(Uint8List bytes) async => 'backup.expbak';
+  Future<String?> saveManualBackup(
+    Uint8List bytes, {
+    String extension = 'expbak',
+  }) async {
+    savedExtension = extension;
+    return 'backup.$extension';
+  }
 
   @override
   Future<PickedBackup?> pickAndInspectBackupFile() async => null;
@@ -111,6 +155,26 @@ void main() {
       await viewModel.setFrequency(AutoBackupFrequency.daily);
       expect(viewModel.state.frequency, AutoBackupFrequency.daily);
       expect(workflowRepository.frequency, AutoBackupFrequency.daily);
+    });
+
+    test('Creates the selected formats with user-data option', () async {
+      final options = BackupExportOptions(
+        formats: const {BackupExportFormat.json, BackupExportFormat.pdf},
+        includeUserData: false,
+      );
+
+      await viewModel.createManualBackup(options: options);
+
+      expect(fakeRepo.requestedFormats, {
+        BackupExportFormat.json,
+        BackupExportFormat.pdf,
+      });
+      expect(fakeRepo.requestedUserData, isFalse);
+      expect(workflowRepository.savedExtension, 'zip');
+      expect(
+        viewModel.state.successMessage,
+        contains('Created backup archive'),
+      );
     });
 
     test('Restores successfully and updates state', () async {

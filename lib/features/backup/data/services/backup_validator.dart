@@ -331,6 +331,60 @@ class BackupValidator {
       }
     }
 
+    final counterpartyRules = <CounterpartyRuleDto>[];
+    final rawRules = rawData['counterpartyRules'];
+    if (rawRules != null) {
+      if (rawRules is! List) {
+        throw const CorruptDataFailure(
+          'Invalid counterpartyRules section in backup.',
+        );
+      }
+      final ruleIds = <int>{};
+      final counterparties = <String>{};
+      for (var i = 0; i < rawRules.length; i++) {
+        final item = rawRules[i];
+        if (item is! Map<String, dynamic>) {
+          throw CorruptDataFailure(
+            'Counterparty rule at index $i is not a valid object.',
+          );
+        }
+        final id = item['id'];
+        final normalizedCounterparty = item['normalizedCounterparty'];
+        final categoryId = item['categoryId'];
+        final updatedAt = item['updatedAt'];
+        if (id is! int || !ruleIds.add(id)) {
+          throw CorruptDataFailure(
+            'Counterparty rule at index $i has an invalid or duplicate id.',
+          );
+        }
+        if (normalizedCounterparty is! String ||
+            normalizedCounterparty.trim().isEmpty ||
+            !counterparties.add(normalizedCounterparty)) {
+          throw CorruptDataFailure(
+            'Counterparty rule $id has an invalid or duplicate counterparty.',
+          );
+        }
+        if (categoryId is! int || !categoryIds.contains(categoryId)) {
+          throw CorruptDataFailure(
+            'Counterparty rule $id references an invalid category.',
+          );
+        }
+        if (updatedAt is! int) {
+          throw CorruptDataFailure(
+            'Counterparty rule $id has an invalid updatedAt timestamp.',
+          );
+        }
+        counterpartyRules.add(
+          CounterpartyRuleDto(
+            id: id,
+            normalizedCounterparty: normalizedCounterparty,
+            categoryId: categoryId,
+            updatedAt: updatedAt,
+          ),
+        );
+      }
+    }
+
     return BackupEnvelopeDto(
       formatVersion: formatVersion,
       appVersion: json['appVersion'] as String? ?? '1.0.0',
@@ -344,6 +398,7 @@ class BackupValidator {
             ? Map<String, dynamic>.from(rawPreferences as Map)
             : {},
         capturedTransactions: capturedTransactions,
+        counterpartyRules: counterpartyRules,
       ),
     );
   }

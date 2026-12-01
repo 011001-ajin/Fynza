@@ -38,6 +38,7 @@ class BackupDataDto {
   final List<BudgetDto> budgets;
   final Map<String, dynamic> preferences;
   final List<CapturedTransactionDto> capturedTransactions;
+  final List<CounterpartyRuleDto> counterpartyRules;
 
   const BackupDataDto({
     required this.categories,
@@ -45,6 +46,7 @@ class BackupDataDto {
     required this.budgets,
     required this.preferences,
     this.capturedTransactions = const [],
+    this.counterpartyRules = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -56,6 +58,10 @@ class BackupDataDto {
       'capturedTransactions': capturedTransactions
           .map((ct) => ct.toJson())
           .toList(),
+    if (counterpartyRules.isNotEmpty)
+      'counterpartyRules': counterpartyRules
+          .map((rule) => rule.toJson())
+          .toList(),
   };
 
   factory BackupDataDto.fromJson(Map<String, dynamic> json) {
@@ -64,6 +70,7 @@ class BackupDataDto {
     final rawBudgets = json['budgets'] as List<dynamic>? ?? [];
     final rawPrefs = json['preferences'] as Map<String, dynamic>? ?? {};
     final rawCaptures = json['capturedTransactions'] as List<dynamic>? ?? [];
+    final rawRules = json['counterpartyRules'] as List<dynamic>? ?? [];
 
     return BackupDataDto(
       categories: rawCats
@@ -81,8 +88,40 @@ class BackupDataDto {
             (e) => CapturedTransactionDto.fromJson(e as Map<String, dynamic>),
           )
           .toList(),
+      counterpartyRules: rawRules
+          .map((e) => CounterpartyRuleDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
+}
+
+class CounterpartyRuleDto {
+  final int id;
+  final String normalizedCounterparty;
+  final int categoryId;
+  final int updatedAt;
+
+  const CounterpartyRuleDto({
+    required this.id,
+    required this.normalizedCounterparty,
+    required this.categoryId,
+    required this.updatedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'normalizedCounterparty': normalizedCounterparty,
+    'categoryId': categoryId,
+    'updatedAt': updatedAt,
+  };
+
+  factory CounterpartyRuleDto.fromJson(Map<String, dynamic> json) =>
+      CounterpartyRuleDto(
+        id: json['id'] as int,
+        normalizedCounterparty: json['normalizedCounterparty'] as String,
+        categoryId: json['categoryId'] as int,
+        updatedAt: json['updatedAt'] as int,
+      );
 }
 
 class CategoryDto {

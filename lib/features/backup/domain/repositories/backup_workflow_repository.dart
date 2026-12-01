@@ -6,7 +6,10 @@ import '../models/picked_backup.dart';
 abstract interface class BackupWorkflowRepository {
   AutoBackupFrequency getFrequency();
   DateTime? getLastAutoBackupAt();
-  Future<String?> saveManualBackup(Uint8List bytes);
+  Future<String?> saveManualBackup(
+    Uint8List bytes, {
+    String extension = 'expbak',
+  });
   Future<PickedBackup?> pickAndInspectBackupFile();
   Future<PickedBackup?> inspectFile(String path);
   Future<void> setFrequency(AutoBackupFrequency frequency);

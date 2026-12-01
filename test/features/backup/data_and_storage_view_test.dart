@@ -43,6 +43,8 @@ void main() {
         expect(find.text('Create backup'), findsOneWidget);
         expect(find.text('Restore backup'), findsOneWidget);
         expect(find.text('Automatic backup frequency'), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, -600));
+        await tester.pumpAndSettle();
         expect(find.text('STORAGE USAGE'), findsOneWidget);
         expect(find.text('Automatic backups'), findsOneWidget);
       },
@@ -83,6 +85,40 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('About Data & Storage'), findsNothing);
+    });
+
+    testWidgets('Backup creation offers format and user-data checklists', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Create backup'));
+      await tester.tap(find.text('Create backup'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create ZIP backup'), findsOneWidget);
+      expect(find.text('Fynza backup'), findsOneWidget);
+      expect(find.text('JSON'), findsOneWidget);
+      expect(find.text('CSV bundle'), findsOneWidget);
+      expect(find.text('Excel workbook'), findsOneWidget);
+      expect(find.text('PDF'), findsOneWidget);
+      expect(
+        find.text('Include app settings & customizations'),
+        findsOneWidget,
+      );
+
+      final nativeBackup = tester.widget<CheckboxListTile>(
+        find.widgetWithText(CheckboxListTile, 'Fynza backup'),
+      );
+      final userData = tester.widget<CheckboxListTile>(
+        find.widgetWithText(
+          CheckboxListTile,
+          'Include app settings & customizations',
+        ),
+      );
+      expect(nativeBackup.value, isTrue);
+      expect(userData.value, isTrue);
     });
   });
 }

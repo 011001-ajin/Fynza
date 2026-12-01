@@ -5,15 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fynza/core/services/currency_service.dart';
+import 'package:fynza/core/services/theme_service.dart';
 import 'package:fynza/data/db/app_database.dart';
 import 'package:fynza/features/auto_capture/domain/models/capture_status.dart';
+import 'package:fynza/features/backup/data/services/backup_format_codec.dart';
 import 'package:fynza/features/backup/data/services/backup_file_service.dart';
+import 'package:fynza/features/backup/data/services/backup_user_data_service.dart';
+import 'package:fynza/features/backup/domain/models/backup_export_format.dart';
 import 'package:fynza/features/backup/domain/models/backup_failure.dart';
 import 'package:fynza/features/backup/data/repositories/backup_repository_impl.dart';
 import 'package:fynza/shared/models/app_currency.dart';
+import 'package:fynza/shared/models/app_theme_mode.dart';
+import 'package:fynza/shared/models/appearance_preferences.dart';
 import 'package:fynza/shared/models/transaction_type.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   });
@@ -24,11 +32,14 @@ void main() {
     late Directory tempDir;
     late BackupFileService fileService;
     late BackupRepositoryImpl repository;
+    late BackupUserDataService userDataService;
+    late SharedPreferences prefs;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      prefs = await SharedPreferences.getInstance();
       currencyService = CurrencyService(prefs);
+      userDataService = BackupUserDataService(prefs);
       db = AppDatabase.forTesting(NativeDatabase.memory());
       tempDir = await Directory.systemTemp.createTemp('backup_repo_test_');
       fileService = BackupFileService(customBaseDir: tempDir);
@@ -36,6 +47,7 @@ void main() {
         db,
         currencyService,
         fileService: fileService,
+        userDataService: userDataService,
       );
     });
 
@@ -110,8 +122,19 @@ void main() {
             duplicateCount: const Value(2),
           ),
         );
+        await db.captureDao.setSuggestedCategory('GROCERY STORE', catId);
 
         await currencyService.setCurrency(AppCurrency.eur);
+        await ThemeService(prefs).setThemeMode(AppThemeMode.dark);
+        await ThemeService(prefs).setAppearancePreferences(
+          const AppearancePreferences(
+            categoryViewMode: ScreenViewMode.list,
+            categoryGridColumns: 3,
+          ),
+        );
+        await prefs.setString('auto_capture_mode', 'addAutomatically');
+        await prefs.setBool('auto_capture_master_enabled', true);
+        await prefs.setStringList('auto_capture_ignored_senders', ['VM-TEST']);
 
         // 2. Create backup bytes
         final backupBytes = await repository.createBackupBytes();
@@ -134,6 +157,7 @@ void main() {
           freshDb,
           freshCurrencyService,
           fileService: BackupFileService(customBaseDir: tempDir),
+          userDataService: BackupUserDataService(freshPrefs),
         );
 
         await freshRepo.restoreBackup(backupBytes);
@@ -143,6 +167,9 @@ void main() {
         final restoredTxs = await freshDb.select(freshDb.transactions).get();
         final restoredBudgets = await freshDb.select(freshDb.budgets).get();
         final restoredCaptures = await freshDb.captureDao.getAllCaptures();
+        final restoredRules = await freshDb
+            .select(freshDb.counterpartyRules)
+            .get();
 
         expect(restoredCats.length, 13);
         expect(
@@ -164,7 +191,18 @@ void main() {
         expect(restoredBudgets.first.amountLimit, 10000);
         expect(restoredCaptures, hasLength(1));
         expect(restoredCaptures.single.duplicateCount, 2);
+        expect(restoredRules, hasLength(1));
+        expect(restoredRules.single.normalizedCounterparty, 'GROCERY STORE');
         expect(freshCurrencyService.getCurrency(), AppCurrency.eur);
+        expect(ThemeService(freshPrefs).getThemeMode(), AppThemeMode.dark);
+        expect(
+          ThemeService(freshPrefs).getAppearancePreferences().categoryViewMode,
+          ScreenViewMode.list,
+        );
+        expect(freshPrefs.getBool('auto_capture_master_enabled'), isTrue);
+        expect(freshPrefs.getStringList('auto_capture_ignored_senders'), [
+          'VM-TEST',
+        ]);
 
         // 6. Test ID collision safety on fresh insert after restore
         final newCatId = await freshDb
@@ -180,6 +218,67 @@ void main() {
         expect(restoredCats.any((c) => c.id == newCatId), isFalse);
 
         await freshDb.close();
+      },
+    );
+
+    test(
+      'Creates selected formats and restores every structured file',
+      () async {
+        final files = await repository.createBackupFiles(
+          formats: BackupExportFormat.values.toSet(),
+          includeUserData: false,
+        );
+
+        expect(files.keys, BackupExportFormat.values.toSet());
+        for (final format in BackupExportFormat.values.where(
+          (format) => format.isRestorable,
+        )) {
+          final summary = await repository.inspectBackup(files[format]!);
+          expect(summary.formatVersion, 1);
+
+          final restoreDb = AppDatabase.forTesting(NativeDatabase.memory());
+          final restorePrefs = await SharedPreferences.getInstance();
+          final restoreRepository = BackupRepositoryImpl(
+            restoreDb,
+            CurrencyService(restorePrefs),
+            fileService: fileService,
+            userDataService: BackupUserDataService(restorePrefs),
+          );
+          await restoreRepository.restoreBackup(files[format]!);
+          expect(
+            await restoreDb.select(restoreDb.categories).get(),
+            hasLength(12),
+          );
+          await restoreDb.close();
+        }
+        expect(
+          String.fromCharCodes(files[BackupExportFormat.pdf]!.take(5)),
+          '%PDF-',
+        );
+        final nativeData = BackupFormatCodec().decode(
+          files[BackupExportFormat.fynza]!,
+        );
+        expect(
+          (nativeData['data'] as Map<String, dynamic>)['preferences'],
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'Creates one restorable ZIP containing the selected formats',
+      () async {
+        final archiveBytes = await repository.createBackupArchive(
+          formats: const {
+            BackupExportFormat.fynza,
+            BackupExportFormat.json,
+            BackupExportFormat.pdf,
+          },
+        );
+
+        final summary = await repository.inspectBackup(archiveBytes);
+        expect(summary.formatVersion, 1);
+        expect(summary.categoryCount, 12);
       },
     );
 

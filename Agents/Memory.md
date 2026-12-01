@@ -30,7 +30,7 @@ Key locations:
 - `lib/data/db/` — Drift database and tables
 - `lib/shared/` — models, reusable widgets, and shared providers
 - `lib/features/` — dashboard, transactions, statistics, budget, categories,
-  settings, navigation, backup, and auto-capture
+  settings, navigation, backup, reports, transaction import, and auto-capture
 
 Architecture rules currently applied:
 
@@ -45,7 +45,7 @@ Architecture rules currently applied:
 - Capture controls, transaction entry coordination, backup platform operations, and currency persistence are accessed through repository contracts by their view models.
 - Reusable category models and transaction tiles live in `lib/shared/`; feature presentation uses theme tokens rather than defining its own palette.
 - Statistics presentation uses repository-backed Riverpod stream providers; yearly totals and chart aggregates are computed in a domain summary model, not in widgets or DAOs.
-- Focused view-model tests cover dashboard, categories, and auto-capture behavior in addition to the existing transaction and backup tests.
+- Focused view-model tests cover dashboard, categories, auto-capture, and report-export behavior in addition to the existing transaction and backup tests.
 
 ## Current UI and Feature State
 
@@ -73,6 +73,8 @@ Architecture rules currently applied:
 - **Dashboard Chart**: Settings → Appearance → Dashboard layout lets the user choose one chart for the Dashboard through an icon-card grid in a bottom sheet: the existing spending donut, daily spending heatmap, income-vs-expenses cash flow, expense trend, category breakdown, weekday spending radar, daily spending scatter, or budget utilization. The choice is persisted as `DashboardChartOption`; the spending donut remains the default. The existing chart visibility switch still controls whether the selected chart is shown. Stats-derived charts reuse the Statistics presentation widgets and repository-backed year/month providers.
 - **Spending Overview & Breakdown**: The default Dashboard chart is a compact donut and category summary styled after the finance inspiration reference. Its `Detail` action opens a dedicated breakdown page with the existing larger chart and full category list. Chart and legend interactions remain informational only, with no tap-to-focus, animation selection, or haptic interaction.
 - **Statistics**: The Stats destination follows Transactions in both navigation layouts. It displays current-calendar-year totals, monthly income/expense bars, an expense trend line, category pie breakdown, weekday radar, daily spend scatter plot, and a custom daily expense calendar heatmap that opens at the current month while retaining the full-year horizontal scroll. Current-month budget utilization is shown alongside the yearly analytics. Statistics are aggregated from repository streams using integer cents; only chart coordinates convert cents to doubles.
+- **Financial report export**: Settings → Data offers a locally generated PDF for one month, a month range, or all months with transactions. Users select which charts to include and a muted color palette. The report includes a period summary, monthly income/expense and category bar charts, and transactions grouped by month; the PDF opens in the system share sheet.
+- **Transaction import**: Settings → Import transactions accepts CSV and XLSX files exported from Google Sheets or LibreOffice. Users map source columns and categories, preview rows, and review possible duplicates before appending transactions. Imports use the app's current currency and do not replace existing data or settings. The current dialog calls its repository directly; this is a known exception to the ViewModel boundary and should be refactored.
 - **Dashboard Refresh & Entrance Motion**: Pull-to-refresh can drain the Android notification capture queue when auto-capture is enabled. Scroll content uses standard Material behavior without decorative entrance animations; edge fades are handled separately by `FadingScrollBoundary`.
 - **Vertical Scroll Edge Fades**: `FadingScrollBoundary` applies animated top/bottom fades to vertical scrollables and updates them from scroll metrics. Use it on screen, dialog, and bottom-sheet scrollables; do not wrap horizontal or non-scrollable nested lists.
 - **AppBar Scroll State**: Light and dark AppBar themes use zero scrolled-under elevation and a transparent surface tint, preventing AppBars from darkening or changing shade as content scrolls beneath them.
@@ -147,9 +149,11 @@ Architecture rules currently applied:
 
 ### Backup and Restore ("Data and Storage")
 
-- Accessible from the Settings screen via "Data & Storage" (`DataAndStorageView`).
+- Accessible from the Settings screen through the "Data and storage" tile under the "Data" section (`DataAndStorageView`).
 - Design modeled after Mihon: Storage location with one-tap copy, pill action buttons (`Create backup` | `Restore backup`), auto-backup frequency tile, relative time indicators, and live storage breakdown (database, backups, total).
 - Custom file format: UTF-8 JSON compressed with gzip (`.expbak`), verified by `0x1F, 0x8B` magic bytes.
+- The export checklist supports Fynza `.expbak`, JSON, a CSV bundle, an Excel workbook (`.xlsx`), and PDF. Selected outputs are packaged in one ZIP archive. Fynza, JSON, CSV, and Excel backups are restorable; PDF is a read-only snapshot.
+- An optional app-settings section includes currency and custom currency, theme and appearance/layout preferences, custom font bytes, auto-capture settings and ignored senders, and counterparty rules.
 - Filename conventions with **Fynza** brand:
   - Manual backups: `fynza_YYYY-MM-DD_HH-mm-ss.expbak`
   - Automatic backups: `auto_fynza_YYYY-MM-DD_HH-mm-ss.expbak`
@@ -234,13 +238,15 @@ Architecture rules currently applied:
 ## Architecture & Rule Compliance
 
 - **Pattern**: Strict Feature-First MVVM (`View → ViewModel → Repository → Service`).
-- **Layer Boundary Guarantee**: Zero views import or communicate with repositories, DAOs, or database classes directly (with cross-feature coordination managed via app-level composition). Views talk exclusively to their ViewModels.
+- **Layer boundaries**: The app generally follows View → ViewModel → Repository → Service, and ViewModels use repository contracts rather than Drift directly. A current exception is transaction import: Settings imports the feature's presentation dialog, injects its repository, and the dialog performs repository operations itself. This violates both the no-cross-feature-presentation-import rule and the ViewModel boundary; refactor before claiming full compliance.
 - **Cross-Feature Boundaries**: Screen routes are centralized in `AppRouteFactory`; shared read models are composed in app-level repositories using domain contracts.
+- **Financial Reports**: Report data combines transaction and currency repository contracts in `lib/data/repositories/`; PDF generation and file sharing are behind report-domain service interfaces.
 - **Presentation Dependencies**: View models use repository contracts for capture controls, backup workflows, currency, and transaction-entry coordination; no direct platform/service imports were found in view-model files.
-- **Shared UI/Data**: `Category` and `TransactionTile` are shared; no cross-feature presentation imports or direct color literals were found in feature presentation.
+- **Shared UI/Data**: `Category` and `TransactionTile` are shared; feature presentation uses theme tokens rather than defining its own palette.
 - **Offline-First Guarantee**: 100% offline-first operation. Zero internet permissions in `android/app/src/main/AndroidManifest.xml`.
-- **Data Integrity**: All money values are strictly integer cents (`int`), with zero floating-point conversions.
+- **Data Integrity**: Money is persisted and calculated as integer cents (`int`); chart coordinates may convert to floating-point values for rendering.
 - **Drift Database**: Schema v5 with `MigrationStrategy(onUpgrade: ...)` preserving existing data and migrating already-saved legacy category palette colors; DAOs are feature-scoped; all UI data binding uses reactive `.watch()` streams.
+- **Generated files**: `*.g.dart` is ignored and generated by CI/build_runner; the transaction and capture DAO generated files are present locally but are not tracked by Git.
 - **Material 3 UI**:
   - Centralized warm amber-seeded light/dark schemes via `AppTheme`, using bundled Google Sans typography.
   - Shared controls use Material components, theme roles, and standard Material curves (`Curves.easeOutCubic` / `Curves.easeInOut`); decorative blur, staggered Dashboard entrance animations, press-scale effects, and custom segmented/progress/spring animations have been removed. The intentional vertical scroll edge fade is handled by `FadingScrollBoundary`.
@@ -265,4 +271,10 @@ flutter test
 flutter build apk --release
 ```
 
-*Status: `flutter analyze --fatal-infos` and the full `flutter test` suite (138 tests) pass after adding Appearance theme and Dashboard/Stats customization options; `flutter build apk --debug` succeeded after the native Kotlin listener update.*
+## Latest Verification (2026-12-02)
+
+- CI-equivalent commands passed locally: `flutter pub get`, Drift code generation, `flutter analyze --fatal-infos`, all **168 tests**, and `flutter build apk --release`.
+- The workflow pins Flutter 3.44.4 and Java 17. The installed Flutter version matched; the local Android release build used Java 26, so the exact Java 17 runner was not reproduced locally.
+- Build runner completes, but the workflow's `--delete-conflicting-outputs` option is currently ignored by the installed version. Drift generation also reports non-fatal warnings for a few table references.
+- `git diff --check` passes. A repository-wide `dart format --output=none --set-exit-if-changed lib test` check reports 33 files that would be reformatted; the formatter check is not currently part of CI.
+- The two DAO `.g.dart` files are ignored and untracked as intended. No generated Dart files are tracked.

@@ -11,5 +11,5 @@ abstract interface class BackupScheduleController {
 }
 
 abstract interface class BackupFileNameGenerator {
-  String generateManualFileName([DateTime? time]);
+  String generateManualFileName({DateTime? time, String extension = 'expbak'});
 }

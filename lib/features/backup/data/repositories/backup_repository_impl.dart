@@ -8,21 +8,27 @@ import '../../../../shared/models/transaction_type.dart';
 import '../../../auto_capture/domain/models/capture_status.dart';
 import '../../data/models/backup_dto.dart';
 import '../../data/services/backup_file_service.dart';
+import '../../data/services/backup_format_codec.dart';
 import '../../data/services/backup_migrator.dart';
+import '../../data/services/backup_pdf_exporter.dart';
 import '../../data/services/backup_serializer.dart';
+import '../../data/services/backup_user_data_service.dart';
 import '../../data/services/backup_validator.dart';
 import '../../domain/models/backup_failure.dart';
+import '../../domain/models/backup_export_format.dart';
 import '../../domain/models/backup_file_info.dart';
 import '../../domain/models/backup_summary.dart';
 import '../../domain/repositories/backup_repository.dart';
 
 class BackupRepositoryImpl implements BackupRepository {
   final AppDatabase _database;
-  final BackupSerializer _serializer;
   final BackupValidator _validator;
   final BackupMigrator _migrator;
   final BackupFileService _fileService;
   final CurrencyService _currencyService;
+  final BackupFormatCodec _formatCodec;
+  final BackupPdfExporter _pdfExporter;
+  final BackupUserDataService? userDataService;
 
   BackupRepositoryImpl(
     this._database,
@@ -31,14 +37,19 @@ class BackupRepositoryImpl implements BackupRepository {
     BackupValidator? validator,
     BackupMigrator? migrator,
     BackupFileService? fileService,
-  }) : _serializer = serializer ?? BackupSerializer(),
-       _validator = validator ?? BackupValidator(),
+    BackupFormatCodec? formatCodec,
+    BackupPdfExporter? pdfExporter,
+    this.userDataService,
+  }) : _validator = validator ?? BackupValidator(),
        _migrator = migrator ?? BackupMigrator(),
-       _fileService = fileService ?? BackupFileService();
+       _fileService = fileService ?? BackupFileService(),
+       _formatCodec =
+           formatCodec ?? BackupFormatCodec(nativeSerializer: serializer),
+       _pdfExporter = pdfExporter ?? BackupPdfExporter();
 
   @override
   Future<BackupSummary> inspectBackup(Uint8List bytes) async {
-    final rawMap = _serializer.decode(bytes);
+    final rawMap = _formatCodec.decode(bytes);
     final migratedMap = _migrator.migrate(rawMap);
     final envelope = _validator.validate(migratedMap);
 
@@ -57,12 +68,17 @@ class BackupRepositoryImpl implements BackupRepository {
   }
 
   @override
-  Future<Uint8List> createBackupBytes({String appVersion = '1.0.0'}) async {
+  Future<Uint8List> createBackupBytes({
+    String appVersion = '1.0.0',
+    BackupExportFormat format = BackupExportFormat.fynza,
+    bool includeUserData = true,
+  }) async {
     // 1. Read all tables inside ONE atomic transaction for consistent snapshot
     late List<Category> allCategories;
     late List<Transaction> allTransactions;
     late List<Budget> allBudgets;
     late List<CapturedTransaction> allCaptures;
+    late List<CounterpartyRule> allCounterpartyRules;
 
     await _database.transaction(() async {
       allCategories = await _database.select(_database.categories).get();
@@ -71,21 +87,28 @@ class BackupRepositoryImpl implements BackupRepository {
       allCaptures = await _database
           .select(_database.capturedTransactions)
           .get();
+      allCounterpartyRules = includeUserData
+          ? await _database.select(_database.counterpartyRules).get()
+          : <CounterpartyRule>[];
     });
 
     // 2. Read whitelisted preferences
     final currency = _currencyService.getCurrency();
     final customDetails = _currencyService.getCustomDetails();
 
-    final preferences = <String, dynamic>{
-      'currency_code': currency.code,
-      if (customDetails != null)
-        'custom_currency': {
-          'symbol': customDetails.symbol,
-          'code': customDetails.code,
-          'name': customDetails.name,
-        },
-    };
+    final preferences = includeUserData
+        ? userDataService == null
+              ? <String, dynamic>{
+                  'currency_code': currency.code,
+                  if (customDetails != null)
+                    'custom_currency': {
+                      'symbol': customDetails.symbol,
+                      'code': customDetails.code,
+                      'name': customDetails.name,
+                    },
+                }
+              : await userDataService!.exportSettings(_currencyService)
+        : <String, dynamic>{};
 
     // 3. Map to DTOs
     final categoryDtos = allCategories
@@ -147,6 +170,16 @@ class BackupRepositoryImpl implements BackupRepository {
           ),
         )
         .toList();
+    final counterpartyRuleDtos = allCounterpartyRules
+        .map(
+          (rule) => CounterpartyRuleDto(
+            id: rule.id,
+            normalizedCounterparty: rule.normalizedCounterparty,
+            categoryId: rule.categoryId,
+            updatedAt: rule.updatedAt.millisecondsSinceEpoch,
+          ),
+        )
+        .toList();
 
     final envelope = BackupEnvelopeDto(
       formatVersion: BackupSerializer.currentFormatVersion,
@@ -159,10 +192,69 @@ class BackupRepositoryImpl implements BackupRepository {
         budgets: budgetDtos,
         preferences: preferences,
         capturedTransactions: captureDtos,
+        counterpartyRules: counterpartyRuleDtos,
       ),
     );
 
-    return _serializer.encode(envelope);
+    if (format == BackupExportFormat.pdf) {
+      return _pdfExporter.generate(
+        envelope,
+        currency: currency,
+        customCurrency: customDetails,
+      );
+    }
+    return _formatCodec.encode(envelope, format);
+  }
+
+  @override
+  Future<Map<BackupExportFormat, Uint8List>> createBackupFiles({
+    required Set<BackupExportFormat> formats,
+    bool includeUserData = true,
+    String appVersion = '1.0.0',
+  }) async {
+    if (formats.isEmpty) {
+      throw ArgumentError.value(formats, 'formats', 'Select a file format.');
+    }
+
+    final nativeBytes = await createBackupBytes(
+      appVersion: appVersion,
+      includeUserData: includeUserData,
+    );
+    final envelope = _validator.validate(
+      _migrator.migrate(_formatCodec.decode(nativeBytes)),
+    );
+    final currency = _currencyService.getCurrency();
+    final customCurrency = _currencyService.getCustomDetails();
+    final results = <BackupExportFormat, Uint8List>{};
+
+    for (final format in BackupExportFormat.values) {
+      if (!formats.contains(format)) continue;
+      results[format] = switch (format) {
+        BackupExportFormat.fynza => nativeBytes,
+        BackupExportFormat.pdf => await _pdfExporter.generate(
+          envelope,
+          currency: currency,
+          customCurrency: customCurrency,
+        ),
+        _ => _formatCodec.encode(envelope, format),
+      };
+    }
+
+    return results;
+  }
+
+  @override
+  Future<Uint8List> createBackupArchive({
+    required Set<BackupExportFormat> formats,
+    bool includeUserData = true,
+    String appVersion = '1.0.0',
+  }) async {
+    final files = await createBackupFiles(
+      formats: formats,
+      includeUserData: includeUserData,
+      appVersion: appVersion,
+    );
+    return _formatCodec.encodeSelectedFormats(files);
   }
 
   @override
@@ -174,11 +266,12 @@ class BackupRepositoryImpl implements BackupRepository {
   @override
   Future<void> restoreBackup(Uint8List bytes) async {
     // 1. Decode & Migrate
-    final rawMap = _serializer.decode(bytes);
+    final rawMap = _formatCodec.decode(bytes);
     final migratedMap = _migrator.migrate(rawMap);
 
     // 2. Strict Validation (DB remains untouched on any failure)
     final envelope = _validator.validate(migratedMap);
+    userDataService?.validateSettings(envelope.data.preferences);
 
     // 3. Create Safety Copy before touching database
     try {
@@ -196,6 +289,7 @@ class BackupRepositoryImpl implements BackupRepository {
       await _database.delete(_database.capturedTransactions).go();
       await _database.delete(_database.transactions).go();
       await _database.delete(_database.budgets).go();
+      await _database.delete(_database.counterpartyRules).go();
       await _database.delete(_database.categories).go();
 
       // Insert parents first, then children, then captured items
@@ -227,6 +321,23 @@ class BackupRepositoryImpl implements BackupRepository {
             ),
           ),
         );
+
+        if (envelope.data.counterpartyRules.isNotEmpty) {
+          batch.insertAll(
+            _database.counterpartyRules,
+            envelope.data.counterpartyRules.map(
+              (rule) => CounterpartyRulesCompanion.insert(
+                id: Value(rule.id),
+                normalizedCounterparty: rule.normalizedCounterparty,
+                categoryId: rule.categoryId,
+                updatedAt: DateTime.fromMillisecondsSinceEpoch(
+                  rule.updatedAt,
+                  isUtc: true,
+                ),
+              ),
+            ),
+          );
+        }
 
         // Insert Transactions with explicit IDs
         batch.insertAll(
@@ -282,24 +393,20 @@ class BackupRepositoryImpl implements BackupRepository {
 
     // 5. Apply whitelisted preferences AFTER transaction commits successfully
     final prefs = envelope.data.preferences;
-    if (prefs.containsKey('currency_code')) {
-      final code = prefs['currency_code'] as String?;
-      if (code != null) {
-        final cur = AppCurrency.fromCode(code);
-        await _currencyService.setCurrency(cur);
+    if (userDataService != null) {
+      await userDataService!.restoreSettings(prefs, _currencyService);
+    } else {
+      if (prefs['currency_code'] case final String code) {
+        await _currencyService.setCurrency(AppCurrency.fromCode(code));
       }
-    }
-    if (prefs.containsKey('custom_currency')) {
-      final custom = prefs['custom_currency'] as Map<String, dynamic>?;
-      if (custom != null) {
-        final symbol = custom['symbol'] as String?;
-        final code = custom['code'] as String?;
-        final name = custom['name'] as String?;
-        if (symbol != null && code != null && name != null) {
-          await _currencyService.setCustomDetails(
-            CustomCurrencyDetails(symbol: symbol, code: code, name: name),
-          );
-        }
+      if (prefs['custom_currency'] case final Map<String, dynamic> custom) {
+        await _currencyService.setCustomDetails(
+          CustomCurrencyDetails(
+            symbol: custom['symbol'] as String,
+            code: custom['code'] as String,
+            name: custom['name'] as String,
+          ),
+        );
       }
     }
   }

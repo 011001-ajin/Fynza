@@ -9,6 +9,7 @@ abstract final class AppRouteNames {
   static const captureInbox = '/capture-inbox';
   static const autoCaptureSettings = '/auto-capture-settings';
   static const dataAndStorage = '/data-and-storage';
+  static const reportExport = '/report-export';
   static const spendingBreakdown = '/spending-breakdown';
 }
 

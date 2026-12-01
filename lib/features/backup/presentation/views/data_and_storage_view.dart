@@ -5,9 +5,11 @@ import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
 import '../../../../shared/providers/app_alert_provider.dart';
 import '../../domain/models/picked_backup.dart';
+import '../../domain/models/backup_export_format.dart';
 import '../../../../core/utils/relative_time_formatter.dart';
 import '../view_models/backup_view_model.dart';
 import '../widgets/backup_info_dialog.dart';
+import '../widgets/backup_export_options_dialog.dart';
 import '../widgets/frequency_dialog.dart';
 import '../widgets/restore_bottom_sheet.dart';
 import '../widgets/restore_confirm_dialog.dart';
@@ -202,7 +204,19 @@ class DataAndStorageView extends ConsumerWidget {
                             ),
                             onPressed: state.isBusy
                                 ? null
-                                : () => viewModel.createManualBackup(),
+                                : () async {
+                                    final options =
+                                        await showDialog<BackupExportOptions>(
+                                          context: context,
+                                          builder: (_) =>
+                                              const BackupExportOptionsDialog(),
+                                        );
+                                    if (context.mounted && options != null) {
+                                      await viewModel.createManualBackup(
+                                        options: options,
+                                      );
+                                    }
+                                  },
                             icon: const Icon(Icons.upload_file_outlined),
                             label: const Text(
                               'Create backup',

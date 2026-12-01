@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fynza/core/theme/app_theme.dart';
 import 'package:fynza/shared/widgets/spring_progress_bar.dart';
 
 void main() {
@@ -11,10 +12,7 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 200,
-                child: SpringProgressBar(
-                  value: 0.5,
-                  height: 10,
-                ),
+                child: SpringProgressBar(value: 0.5, height: 10),
               ),
             ),
           ),
@@ -23,19 +21,24 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.byType(SpringProgressBar), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .color,
+        AppTheme.incomeAmountColor(Brightness.light),
+      );
     });
 
-    testWidgets('handles over-budget value (> 1.0) with red gradient', (tester) async {
+    testWidgets('uses the expense shade when over budget', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
             body: Center(
               child: SizedBox(
                 width: 200,
-                child: SpringProgressBar(
-                  value: 1.25,
-                  height: 10,
-                ),
+                child: SpringProgressBar(value: 1.25, height: 10),
               ),
             ),
           ),
@@ -44,7 +47,14 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.byType(SpringProgressBar), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .color,
+        AppTheme.expenseAmountColor(Brightness.light),
+      );
     });
   });
 }
-

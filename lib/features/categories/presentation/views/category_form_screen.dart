@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/models/category.dart';
 import '../../../../shared/widgets/category_icon.dart';
 import '../../../../shared/widgets/fluid_segmented_control.dart';
 
@@ -22,8 +23,13 @@ class CategoryFormData {
 
 class CategoryFormScreen extends StatefulWidget {
   final bool initialIsIncome;
+  final Category? initialCategory;
 
-  const CategoryFormScreen({super.key, this.initialIsIncome = false});
+  const CategoryFormScreen({
+    super.key,
+    this.initialIsIncome = false,
+    this.initialCategory,
+  });
 
   @override
   State<CategoryFormScreen> createState() => _CategoryFormScreenState();
@@ -32,6 +38,7 @@ class CategoryFormScreen extends StatefulWidget {
 class _CategoryFormScreenState extends State<CategoryFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  late final TextEditingController _customIconController;
   late String _selectedIcon;
   late int _selectedColor;
   late bool _isIncome;
@@ -39,15 +46,27 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _selectedIcon = CategoryIcon.availableIcons.first.key;
-    _selectedColor = CategoryIcon.availableColors.first;
-    _isIncome = widget.initialIsIncome;
+    final category = widget.initialCategory;
+    final categoryIcon = category?.icon;
+    final initialCustomIcon =
+        categoryIcon != null && CategoryIcon.isCustomIcon(categoryIcon)
+        ? CategoryIcon.customIconValue(categoryIcon).trim()
+        : null;
+    _nameController = TextEditingController(text: category?.name ?? '');
+    _customIconController = TextEditingController(
+      text: initialCustomIcon ?? '',
+    );
+    _selectedIcon = initialCustomIcon != null
+        ? CategoryIcon.customIconKey(initialCustomIcon)
+        : categoryIcon ?? CategoryIcon.availableIcons.first.key;
+    _selectedColor = category?.color ?? CategoryIcon.availableColors.first;
+    _isIncome = category?.isIncome ?? widget.initialIsIncome;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _customIconController.dispose();
     super.dispose();
   }
 
@@ -68,14 +87,14 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isEditing = widget.initialCategory != null;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New category'),
+        title: Text(isEditing ? 'Edit category' : 'New category'),
         actions: [
           IconButton(
-            tooltip: 'Save category',
+            tooltip: isEditing ? 'Save changes' : 'Save category',
             icon: const Icon(Icons.check_rounded),
             onPressed: _submit,
           ),
@@ -117,53 +136,21 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
+                TextFormField(
+                  controller: _nameController,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    letterSpacing: -0.1,
                   ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? theme.colorScheme.surfaceContainerHighest.withValues(
-                            alpha: 0.35,
-                          )
-                        : theme.colorScheme.surfaceContainerHigh.withValues(
-                            alpha: 0.45,
-                          ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark
-                          ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.04),
-                    ),
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Subscriptions, Groceries...',
+                    prefixIcon: Icon(Icons.label_outline_rounded),
                   ),
-                  child: TextFormField(
-                    controller: _nameController,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      letterSpacing: -0.1,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: 'e.g. Subscriptions, Groceries...',
-                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.7,
-                        ),
-                      ),
-                      icon: Icon(
-                        Icons.label_outline_rounded,
-                        size: 22,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter a name';
-                      }
-                      return null;
-                    },
-                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter a name';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 28),
 
@@ -179,27 +166,61 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
-                  children: CategoryIcon.availableIcons.map((item) {
-                    final isSelected = item.key == _selectedIcon;
-                    return IconButton(
-                      tooltip: item.key,
-                      onPressed: () {
+                  children: [
+                    ...CategoryIcon.availableIcons.map((item) {
+                      final isSelected = item.key == _selectedIcon;
+                      return IconButton(
+                        tooltip: item.key,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedIcon = item.key);
+                        },
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          backgroundColor: isSelected
+                              ? theme.colorScheme.primaryContainer
+                              : theme.colorScheme.surfaceContainerHigh,
+                          foregroundColor: isSelected
+                              ? theme.colorScheme.onPrimaryContainer
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        icon: Icon(item.value),
+                      );
+                    }),
+                    ChoiceChip(
+                      key: const Key('custom_category_icon_option'),
+                      label: const Text('Custom'),
+                      selected: CategoryIcon.isCustomIcon(_selectedIcon),
+                      onSelected: (selected) {
+                        if (!selected) return;
                         HapticFeedback.selectionClick();
-                        setState(() => _selectedIcon = item.key);
+                        setState(() {
+                          _selectedIcon = CategoryIcon.customIconKey(
+                            _customIconController.text,
+                          );
+                        });
                       },
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        backgroundColor: isSelected
-                            ? theme.colorScheme.primaryContainer
-                            : theme.colorScheme.surfaceContainerHigh,
-                        foregroundColor: isSelected
-                            ? theme.colorScheme.onPrimaryContainer
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                      icon: Icon(item.value),
-                    );
-                  }).toList(),
+                    ),
+                  ],
                 ),
+                if (CategoryIcon.isCustomIcon(_selectedIcon)) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('category_custom_icon_field'),
+                    controller: _customIconController,
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedIcon = CategoryIcon.customIconKey(value);
+                      });
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Your emoji or symbol',
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter an emoji or symbol'
+                        : null,
+                  ),
+                ],
                 const SizedBox(height: 28),
 
                 // Color Picker Section
@@ -245,7 +266,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                   child: FilledButton.icon(
                     onPressed: _submit,
                     icon: const Icon(Icons.check),
-                    label: const Text('Save category'),
+                    label: Text(isEditing ? 'Save changes' : 'Save category'),
                   ),
                 ),
                 const SizedBox(height: 24),

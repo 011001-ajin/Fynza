@@ -6,6 +6,7 @@ import '../../../../core/constants/capture_constants.dart';
 import '../../../../shared/models/app_font_settings.dart';
 import '../../../../shared/models/app_theme_mode.dart';
 import '../../../../shared/models/app_theme_style.dart';
+import '../../../../shared/models/dashboard_chart_option.dart';
 import '../../../../shared/models/appearance_preferences.dart';
 import '../../../../shared/providers/app_alert_provider.dart';
 import '../../../../shared/providers/currency_provider.dart';
@@ -26,6 +27,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isStyleExpanded = false;
   bool _isFontExpanded = false;
   bool _isDashboardExpanded = false;
+  bool _isScreenLayoutsExpanded = false;
   bool _isStatsExpanded = false;
   bool _isPickingFont = false;
 
@@ -435,8 +437,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                     _VisibilityOption(
-                      title: 'Spending overview chart',
-                      subtitle: 'Donut chart and category breakdown',
+                      title: 'Dashboard chart',
+                      subtitle: 'Show the selected chart on Dashboard',
                       icon: Icons.donut_large_outlined,
                       value: appearance.showDashboardSpendingChart,
                       onChanged: (v) => appearanceNotifier.update(
@@ -473,6 +475,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ],
+              footer: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _DashboardChartPicker(
+                  selectedOption: appearance.dashboardChartOption,
+                  onSelected: (option) => appearanceNotifier.update(
+                    (current) => current.copyWith(dashboardChartOption: option),
+                  ),
+                ),
+              ),
+            ),
+            _LayoutCustomizationCard(
+              badgeLabel:
+                  '${appearance.budgetViewMode.label} · ${appearance.categoryViewMode.label}',
+              isExpanded: _isScreenLayoutsExpanded,
+              onToggleExpanded: () {
+                setState(() {
+                  _isScreenLayoutsExpanded = !_isScreenLayoutsExpanded;
+                });
+              },
+              budgetViewMode: appearance.budgetViewMode,
+              budgetGridColumns: appearance.budgetGridColumns,
+              onBudgetViewModeChanged: (mode) => appearanceNotifier.update(
+                (current) => current.copyWith(budgetViewMode: mode),
+              ),
+              onBudgetGridColumnsChanged: (columns) =>
+                  appearanceNotifier.update(
+                    (current) => current.copyWith(budgetGridColumns: columns),
+                  ),
+              categoryViewMode: appearance.categoryViewMode,
+              categoryGridColumns: appearance.categoryGridColumns,
+              onCategoryViewModeChanged: (mode) => appearanceNotifier.update(
+                (current) => current.copyWith(categoryViewMode: mode),
+              ),
+              onCategoryGridColumnsChanged: (columns) =>
+                  appearanceNotifier.update(
+                    (current) => current.copyWith(categoryGridColumns: columns),
+                  ),
             ),
             _ExpandableVisibilityCard(
               icon: Icons.insights_outlined,
@@ -990,6 +1029,7 @@ class _ExpandableVisibilityCard extends StatelessWidget {
   final bool showResetAction;
   final VoidCallback onShowAll;
   final List<_VisibilityGroup> groups;
+  final Widget? footer;
 
   const _ExpandableVisibilityCard({
     required this.icon,
@@ -1001,6 +1041,7 @@ class _ExpandableVisibilityCard extends StatelessWidget {
     required this.showResetAction,
     required this.onShowAll,
     required this.groups,
+    this.footer,
   });
 
   @override
@@ -1115,6 +1156,7 @@ class _ExpandableVisibilityCard extends StatelessWidget {
                                 onChanged: option.onChanged,
                               ),
                           ],
+                          ?footer,
                         ],
                       )
                     : const SizedBox.shrink(),
@@ -1126,6 +1168,391 @@ class _ExpandableVisibilityCard extends StatelessWidget {
     );
   }
 }
+
+class _LayoutCustomizationCard extends StatelessWidget {
+  final String badgeLabel;
+  final bool isExpanded;
+  final VoidCallback onToggleExpanded;
+  final ScreenViewMode budgetViewMode;
+  final int budgetGridColumns;
+  final ValueChanged<ScreenViewMode> onBudgetViewModeChanged;
+  final ValueChanged<int> onBudgetGridColumnsChanged;
+  final ScreenViewMode categoryViewMode;
+  final int categoryGridColumns;
+  final ValueChanged<ScreenViewMode> onCategoryViewModeChanged;
+  final ValueChanged<int> onCategoryGridColumnsChanged;
+
+  const _LayoutCustomizationCard({
+    required this.badgeLabel,
+    required this.isExpanded,
+    required this.onToggleExpanded,
+    required this.budgetViewMode,
+    required this.budgetGridColumns,
+    required this.onBudgetViewModeChanged,
+    required this.onBudgetGridColumnsChanged,
+    required this.categoryViewMode,
+    required this.categoryGridColumns,
+    required this.onCategoryViewModeChanged,
+    required this.onCategoryGridColumnsChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: onToggleExpanded,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.view_quilt_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Budgets & categories',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Choose a view and adjust grid columns',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: isExpanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      children: [
+                        _ScreenLayoutSetting(
+                          title: 'Budgets',
+                          viewMode: budgetViewMode,
+                          gridColumns: budgetGridColumns,
+                          onViewModeChanged: onBudgetViewModeChanged,
+                          onGridColumnsChanged: onBudgetGridColumnsChanged,
+                        ),
+                        const Divider(height: 24),
+                        _ScreenLayoutSetting(
+                          title: 'Categories',
+                          viewMode: categoryViewMode,
+                          gridColumns: categoryGridColumns,
+                          onViewModeChanged: onCategoryViewModeChanged,
+                          onGridColumnsChanged: onCategoryGridColumnsChanged,
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScreenLayoutSetting extends StatelessWidget {
+  final String title;
+  final ScreenViewMode viewMode;
+  final int gridColumns;
+  final ValueChanged<ScreenViewMode> onViewModeChanged;
+  final ValueChanged<int> onGridColumnsChanged;
+
+  const _ScreenLayoutSetting({
+    required this.title,
+    required this.viewMode,
+    required this.gridColumns,
+    required this.onViewModeChanged,
+    required this.onGridColumnsChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        FluidSegmentedControl<ScreenViewMode>(
+          items: ScreenViewMode.values,
+          selectedItem: viewMode,
+          onSelectedItemChanged: onViewModeChanged,
+          labelBuilder: (mode) => mode.label,
+          iconBuilder: (mode) => mode == ScreenViewMode.list
+              ? Icons.view_list_outlined
+              : Icons.grid_view_rounded,
+        ),
+        if (viewMode == ScreenViewMode.grid) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Columns per row',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: AppearancePreferences.gridColumnOptions
+                    .map(
+                      (columns) => ButtonSegment<int>(
+                        value: columns,
+                        label: Text(
+                          columns == AppearancePreferences.responsiveGridColumns
+                              ? 'Auto'
+                              : '$columns',
+                        ),
+                      ),
+                    )
+                    .toList(),
+                selected: {gridColumns},
+                onSelectionChanged: (selection) =>
+                    onGridColumnsChanged(selection.first),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DashboardChartPicker extends StatelessWidget {
+  final DashboardChartOption selectedOption;
+  final ValueChanged<DashboardChartOption> onSelected;
+
+  const _DashboardChartPicker({
+    required this.selectedOption,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () async {
+          final option = await showModalBottomSheet<DashboardChartOption>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            showDragHandle: true,
+            builder: (context) =>
+                _DashboardChartOptionSheet(selectedOption: selectedOption),
+          );
+          if (option != null) onSelected(option);
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(
+                _dashboardChartIcon(selectedOption),
+                color: colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Chart to display',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      selectedOption.label,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.expand_more_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashboardChartOptionSheet extends StatelessWidget {
+  final DashboardChartOption selectedOption;
+
+  const _DashboardChartOptionSheet({required this.selectedOption});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Choose a dashboard chart',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+            ),
+            child: GridView.builder(
+              shrinkWrap: true,
+              itemCount: DashboardChartOption.values.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 86,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
+              itemBuilder: (context, index) {
+                final option = DashboardChartOption.values[index];
+                final isSelected = option == selectedOption;
+                return Material(
+                  color: isSelected
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('dashboard-chart-${option.name}'),
+                    onTap: () => Navigator.of(context).pop(option),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _dashboardChartIcon(option),
+                            color: isSelected
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              option.label,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: isSelected
+                                    ? colorScheme.onPrimaryContainer
+                                    : colorScheme.onSurface,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                              color: colorScheme.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+IconData _dashboardChartIcon(DashboardChartOption option) => switch (option) {
+  DashboardChartOption.spendingOverview => Icons.donut_large_outlined,
+  DashboardChartOption.dailySpending => Icons.calendar_month_outlined,
+  DashboardChartOption.monthlyCashFlow => Icons.bar_chart_rounded,
+  DashboardChartOption.expenseTrend => Icons.show_chart_rounded,
+  DashboardChartOption.categoryBreakdown => Icons.pie_chart_outline,
+  DashboardChartOption.weekdaySpending => Icons.track_changes_outlined,
+  DashboardChartOption.dailySpendingPattern => Icons.scatter_plot_outlined,
+  DashboardChartOption.budgetUtilization =>
+    Icons.account_balance_wallet_outlined,
+};
 
 class _ThemeStyleCard extends StatelessWidget {
   final AppThemeStyle selectedStyle;

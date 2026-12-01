@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/category_palette.dart';
 
 class CategoryIcon extends StatelessWidget {
+  static const String customIconPrefix = 'custom:';
+
   final String iconKey;
   final int colorValue;
   final double size;
@@ -79,9 +81,20 @@ class CategoryIcon extends StatelessWidget {
 
   static const List<int> availableColors = CategoryPalette.colors;
 
+  static bool isCustomIcon(String key) => key.startsWith(customIconPrefix);
+
+  static String customIconValue(String key) =>
+      key.substring(customIconPrefix.length);
+
+  static String customIconKey(String value) =>
+      '$customIconPrefix${value.trim()}';
+
   @override
   Widget build(BuildContext context) {
     final color = Color(colorValue);
+    final customValue = isCustomIcon(iconKey)
+        ? customIconValue(iconKey).trim()
+        : '';
 
     return Container(
       width: size,
@@ -91,7 +104,17 @@ class CategoryIcon extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       child: Center(
-        child: Icon(getIconData(iconKey), color: color, size: size * 0.55),
+        child: customValue.isEmpty
+            ? Icon(getIconData(iconKey), color: color, size: size * 0.55)
+            : Text(
+                customValue,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: color,
+                  fontSize: size * 0.65,
+                  height: 1,
+                ),
+              ),
       ),
     );
   }

@@ -17,6 +17,20 @@ void main() {
     }
   });
 
+  test('text inputs and search bars share the same themed decoration', () {
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      final input = theme.inputDecorationTheme;
+      final search = theme.searchBarTheme;
+      final inputBorder = input.enabledBorder! as OutlineInputBorder;
+      final searchShape = search.shape!.resolve({}) as RoundedRectangleBorder;
+
+      expect(input.filled, isTrue);
+      expect(search.backgroundColor!.resolve({}), input.fillColor);
+      expect(searchShape.borderRadius, inputBorder.borderRadius);
+      expect(searchShape.side.color, inputBorder.borderSide.color);
+    }
+  });
+
   test('dark surfaces retain a visible tint from the selected palette', () {
     const palette = DynamicColorPalette(
       seedColorValue: 0xFF8E61C9,

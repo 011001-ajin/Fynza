@@ -34,16 +34,17 @@ class SummaryCards extends ConsumerWidget {
     final expenseCardBg = isDark
         ? AppTheme.expenseCardBgDark
         : AppTheme.expenseCardBg;
-    final expenseTextColor = isDark
-        ? AppTheme.expenseAccentDark
-        : AppTheme.expenseAccent;
+    final expenseTextColor = AppTheme.expenseAmountColor(theme.brightness);
 
     final incomeCardBg = isDark
         ? AppTheme.incomeCardBgDark
         : AppTheme.incomeCardBg;
-    final incomeTextColor = isDark
-        ? AppTheme.incomeAccentDark
-        : AppTheme.incomeAccent;
+    final incomeTextColor = AppTheme.incomeAmountColor(theme.brightness);
+    final netBalanceColor = netBalanceCents > 0
+        ? incomeTextColor
+        : (netBalanceCents < 0
+              ? expenseTextColor
+              : (isDark ? theme.colorScheme.onSurface : AppTheme.textCharcoal));
 
     return Column(
       children: [
@@ -75,9 +76,7 @@ class SummaryCards extends ConsumerWidget {
                     CurrencyFormatter.formatCents(netBalanceCents, currency),
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: isDark
-                          ? theme.colorScheme.onSurface
-                          : AppTheme.textCharcoal,
+                      color: netBalanceColor,
                       letterSpacing: -0.8,
                     ),
                   ),

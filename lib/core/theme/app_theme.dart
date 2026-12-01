@@ -44,7 +44,12 @@ class AppTheme {
   static const Color incomeAccentDark = Color(0xFF81C784);
   static const Color incomeCardPressedBg = Color(0xFFD2EEDC);
 
-  static const Color tealAccent = Color(0xFF2E7A7D);
+  static Color incomeAmountColor(Brightness brightness) =>
+      brightness == Brightness.dark ? incomeAccentDark : incomeAccent;
+
+  static Color expenseAmountColor(Brightness brightness) =>
+      brightness == Brightness.dark ? expenseAccentDark : expenseAccent;
+
   static const Color budgetWarningAccent = Color(0xFFF57F17);
   static const Color dashboardBudgetCardDark = Color(0xFF2E233C);
   static const Color dashboardBudgetCard = Color(0xFFF3ECFA);
@@ -229,26 +234,55 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark
-            ? colorScheme.surfaceContainerHigh
-            : colorScheme.surfaceContainerHighest,
+        fillColor: colorScheme.surfaceContainerHigh,
+        hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        prefixIconColor: colorScheme.onSurfaceVariant,
+        suffixIconColor: colorScheme.onSurfaceVariant,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.outline),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? colorScheme.outline : colorScheme.outlineVariant,
-          ),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
-        contentPadding: EdgeInsets.symmetric(
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: isDark ? 14 : 16,
+          vertical: 14,
+        ),
+      ),
+      searchBarTheme: SearchBarThemeData(
+        backgroundColor: WidgetStatePropertyAll(
+          colorScheme.surfaceContainerHigh,
+        ),
+        elevation: const WidgetStatePropertyAll(0),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: colorScheme.outlineVariant),
+          ),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 16),
+        ),
+        constraints: const BoxConstraints(minHeight: 56),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(color: colorScheme.onSurface),
+        ),
+        hintStyle: WidgetStatePropertyAll(
+          TextStyle(color: colorScheme.onSurfaceVariant),
         ),
       ),
       dialogTheme: DialogThemeData(

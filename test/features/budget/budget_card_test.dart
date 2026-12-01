@@ -39,12 +39,23 @@ void main() {
         category: category,
         spentCents: 4500, // $45.00
       );
+      var tapped = false;
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
           child: MaterialApp(
-            home: Scaffold(body: BudgetCard(overview: overview)),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox.square(
+                  dimension: 170,
+                  child: BudgetCard(
+                    overview: overview,
+                    onTap: () => tapped = true,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -52,10 +63,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dining'), findsOneWidget);
-      expect(find.text(r'Spent: $ 45.00'), findsOneWidget);
-      expect(find.text(r'Limit: $ 100.00'), findsOneWidget);
+      expect(find.text('Spent'), findsOneWidget);
+      expect(find.text(r'$ 45.00'), findsOneWidget);
+      expect(find.text(r'Limit $ 100.00'), findsOneWidget);
       expect(find.text(r'$ 55.00 remaining'), findsOneWidget);
       expect(find.text('45%'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+
+      await tester.tap(find.text('Dining'));
+      expect(tapped, isTrue);
     });
 
     testWidgets('renders over budget status badge when spent exceeds limit', (
@@ -85,7 +101,14 @@ void main() {
         ProviderScope(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
           child: MaterialApp(
-            home: Scaffold(body: BudgetCard(overview: overview)),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox.square(
+                  dimension: 170,
+                  child: BudgetCard(overview: overview),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -93,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Groceries'), findsOneWidget);
-      expect(find.text('Over Limit'), findsOneWidget);
+      expect(find.text('Over'), findsOneWidget);
       expect(find.textContaining('Over budget by'), findsOneWidget);
     });
   });

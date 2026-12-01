@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
+import '../../../../shared/models/appearance_preferences.dart';
+import '../../../../shared/models/category.dart';
+import '../../../../shared/providers/theme_provider.dart';
 import '../../../../shared/widgets/category_icon.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/fluid_segmented_control.dart';
@@ -19,22 +22,68 @@ class CategoriesScreen extends ConsumerStatefulWidget {
 class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   bool _isIncome = false;
 
-  Future<void> _showAddCategoryDialog(bool isIncome) async {
+  Future<void> _confirmDelete(Category category) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete category?'),
+        content: Text(
+          'Delete "${category.name}" and its associated transactions?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      HapticFeedback.mediumImpact();
+      await ref
+          .read(categoriesNotifierProvider.notifier)
+          .deleteCategory(category.id);
+    }
+  }
+
+  Future<void> _openCategoryForm({
+    required bool isIncome,
+    Category? category,
+  }) async {
     final result = await Navigator.of(context).push<CategoryFormData>(
       MaterialPageRoute(
-        builder: (context) => CategoryFormScreen(initialIsIncome: isIncome),
+        builder: (context) => CategoryFormScreen(
+          initialIsIncome: isIncome,
+          initialCategory: category,
+        ),
       ),
     );
 
     if (result != null && mounted) {
-      await ref
-          .read(categoriesNotifierProvider.notifier)
-          .addCategory(
+      final notifier = ref.read(categoriesNotifierProvider.notifier);
+      if (category == null) {
+        await notifier.addCategory(
+          name: result.name,
+          icon: result.icon,
+          color: result.color,
+          isIncome: result.isIncome,
+        );
+      } else {
+        await notifier.updateCategory(
+          Category(
+            id: category.id,
             name: result.name,
             icon: result.icon,
             color: result.color,
             isIncome: result.isIncome,
-          );
+          ),
+        );
+      }
     }
   }
 
@@ -42,6 +91,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final categoriesState = ref.watch(categoriesNotifierProvider);
+    final appearance = ref.watch(appearancePreferencesProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Categories')),
@@ -67,111 +117,213 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           // Categories List
           Expanded(
             child: categoriesState.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => EmptyState(
-                  icon: Icons.error_outline,
-                  title: 'Could not load categories',
-                  subtitle: 'Try again in a moment.',
-                  action: FilledButton.tonal(
-                    onPressed: () => ref.invalidate(categoriesNotifierProvider),
-                    child: const Text('Try again'),
-                  ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => EmptyState(
+                icon: Icons.error_outline,
+                title: 'Could not load categories',
+                subtitle: 'Try again in a moment.',
+                action: FilledButton.tonal(
+                  onPressed: () => ref.invalidate(categoriesNotifierProvider),
+                  child: const Text('Try again'),
                 ),
-                data: (categories) {
-                  final filtered = categories
-                      .where((c) => c.isIncome == _isIncome)
-                      .toList();
+              ),
+              data: (categories) {
+                final filtered = categories
+                    .where((c) => c.isIncome == _isIncome)
+                    .toList();
 
-                  if (filtered.isEmpty) {
-                    return EmptyState(
-                      icon: Icons.category_outlined,
-                      title: 'No Categories Found',
-                      subtitle: _isIncome
-                          ? 'Add income categories like Salary, Freelance, etc.'
-                          : 'Add expense categories like Groceries, Rent, etc.',
-                      action: FilledButton.tonalIcon(
-                        onPressed: () => _showAddCategoryDialog(_isIncome),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Category'),
-                      ),
-                    );
-                  }
+                if (filtered.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.category_outlined,
+                    title: 'No Categories Found',
+                    subtitle: _isIncome
+                        ? 'Add income categories like Salary, Freelance, etc.'
+                        : 'Add expense categories like Groceries, Rent, etc.',
+                    action: FilledButton.tonalIcon(
+                      onPressed: () => _openCategoryForm(isIncome: _isIncome),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Category'),
+                    ),
+                  );
+                }
 
+                if (appearance.categoryViewMode == ScreenViewMode.list) {
                   return FadingScrollBoundary(
                     child: ListView.separated(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      itemCount: filtered.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final category = filtered[index];
+                        return Card(
+                          margin: EdgeInsets.zero,
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            onTap: () => _openCategoryForm(
+                              isIncome: _isIncome,
+                              category: category,
+                            ),
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Color(
+                                  category.color,
+                                ).withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: CategoryIcon(
+                                iconKey: category.icon,
+                                colorValue: category.color,
+                                size: 23,
+                              ),
+                            ),
+                            title: Text(
+                              category.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Delete ${category.name}',
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                color: theme.colorScheme.error,
+                              ),
+                              onPressed: () => _confirmDelete(category),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final category = filtered[index];
-                      final catColor = Color(category.color);
+                  );
+                }
 
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: catColor.withValues(alpha: 0.16),
-                            child: CategoryIcon(
-                              iconKey: category.icon,
-                              colorValue: category.color,
-                              size: 22,
-                            ),
-                          ),
-                          title: Text(category.name),
-                          trailing: IconButton(
-                            tooltip: 'Delete ${category.name}',
-                            icon: Icon(
-                              Icons.delete_outline,
-                              color: theme.colorScheme.error,
-                            ),
-                            onPressed: () async {
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Delete category?'),
-                                  content: Text(
-                                    'Delete "${category.name}" and its associated transactions?',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(context).pop(false),
-                                      child: const Text('Cancel'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.of(context).pop(true),
-                                      child: const Text('Delete'),
-                                    ),
-                                  ],
-                                ),
-                              );
-
-                              if (confirm == true) {
-                                HapticFeedback.mediumImpact();
-                                await ref
-                                    .read(categoriesNotifierProvider.notifier)
-                                    .deleteCategory(category.id);
-                              }
-                            },
-                          ),
+                return FadingScrollBoundary(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final availableWidth = constraints.maxWidth - 32;
+                      final maxColumnCount = ((availableWidth + 12) / 104)
+                          .floor()
+                          .clamp(
+                            1,
+                            AppearancePreferences.gridColumnOptions.last,
+                          );
+                      final crossAxisCount =
+                          appearance.categoryGridColumns ==
+                              AppearancePreferences.responsiveGridColumns
+                          ? (constraints.maxWidth < 340 ? 2 : 3)
+                          : appearance.categoryGridColumns
+                                .clamp(1, maxColumnCount)
+                                .toInt();
+                      return GridView.builder(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 1,
+                        ),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final category = filtered[index];
+                          final categoryColor = Color(category.color);
+
+                          return Card(
+                            margin: EdgeInsets.zero,
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => _openCategoryForm(
+                                isIncome: _isIncome,
+                                category: category,
+                              ),
+                              child: Stack(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: categoryColor.withValues(
+                                                alpha: 0.16,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                            ),
+                                            child: CategoryIcon(
+                                              iconKey: category.icon,
+                                              colorValue: category.color,
+                                              size: 23,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            category.name,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: IconButton(
+                                      tooltip: 'Delete ${category.name}',
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        color: theme.colorScheme.error,
+                                      ),
+                                      iconSize: 20,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 32,
+                                            height: 32,
+                                          ),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: () => _confirmDelete(category),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
-                  );
-                },
-              ),
+                );
+              },
+            ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'categories_fab',
-        onPressed: () => _showAddCategoryDialog(_isIncome),
+        onPressed: () => _openCategoryForm(isIncome: _isIncome),
         tooltip: 'Add Category',
         child: const Icon(Icons.add),
       ),

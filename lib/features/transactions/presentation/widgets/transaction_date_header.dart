@@ -27,9 +27,9 @@ class TransactionDateHeader extends ConsumerWidget {
     final isNegative = netAmountCents < 0;
 
     final totalColor = isPositive
-        ? AppTheme.tealAccent
+        ? AppTheme.incomeAmountColor(theme.brightness)
         : (isNegative
-              ? theme.colorScheme.error
+              ? AppTheme.expenseAmountColor(theme.brightness)
               : theme.colorScheme.onSurfaceVariant);
 
     final prefix = isPositive ? '+' : (isNegative ? '-' : '');

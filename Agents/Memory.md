@@ -70,15 +70,17 @@ Architecture rules currently applied:
 - **Side-by-Side Summary Cards**:
   - Left card: Soft Rose Blush (`#FDECE9`) Expense card with upward arrow circular badge (`Icons.arrow_upward_rounded`) and coral text.
   - Right card: Matcha Mint (`#E6F5EC`) Income card with downward arrow circular badge (`Icons.arrow_downward_rounded`) and jade text.
-- **Spending Overview & Breakdown**: Dashboard shows a compact donut and category summary styled after the finance inspiration reference. The `Detail` action opens a dedicated breakdown page with the existing larger chart and full category list. Both charts and legend rows are informational only, with no tap-to-focus, animation selection, or haptic interaction.
+- **Dashboard Chart**: Settings → Appearance → Dashboard layout lets the user choose one chart for the Dashboard through an icon-card grid in a bottom sheet: the existing spending donut, daily spending heatmap, income-vs-expenses cash flow, expense trend, category breakdown, weekday spending radar, daily spending scatter, or budget utilization. The choice is persisted as `DashboardChartOption`; the spending donut remains the default. The existing chart visibility switch still controls whether the selected chart is shown. Stats-derived charts reuse the Statistics presentation widgets and repository-backed year/month providers.
+- **Spending Overview & Breakdown**: The default Dashboard chart is a compact donut and category summary styled after the finance inspiration reference. Its `Detail` action opens a dedicated breakdown page with the existing larger chart and full category list. Chart and legend interactions remain informational only, with no tap-to-focus, animation selection, or haptic interaction.
 - **Statistics**: The Stats destination follows Transactions in both navigation layouts. It displays current-calendar-year totals, monthly income/expense bars, an expense trend line, category pie breakdown, weekday radar, daily spend scatter plot, and a custom daily expense calendar heatmap that opens at the current month while retaining the full-year horizontal scroll. Current-month budget utilization is shown alongside the yearly analytics. Statistics are aggregated from repository streams using integer cents; only chart coordinates convert cents to doubles.
 - **Dashboard Refresh & Entrance Motion**: Pull-to-refresh can drain the Android notification capture queue when auto-capture is enabled. Scroll content uses standard Material behavior without decorative entrance animations; edge fades are handled separately by `FadingScrollBoundary`.
 - **Vertical Scroll Edge Fades**: `FadingScrollBoundary` applies animated top/bottom fades to vertical scrollables and updates them from scroll metrics. Use it on screen, dialog, and bottom-sheet scrollables; do not wrap horizontal or non-scrollable nested lists.
 - **AppBar Scroll State**: Light and dark AppBar themes use zero scrolled-under elevation and a transparent surface tint, preventing AppBars from darkening or changing shade as content scrolls beneath them.
-- **Quick Access**: Budgets and Categories use responsive Material cards/list tiles instead of fixed square cards.
+- **Quick Access**: Budgets and Categories use responsive square-card grids; Categories uses three columns on standard widths, and tapping a card opens editing.
 - **Responsive Navigation**: Compact layouts use a Material `NavigationBar`; widths of 600dp and above use a `NavigationRail`. Both use Dashboard, Transactions, Stats, and Settings in that order. The add-transaction action is available as a FAB or rail destination.
 - **`TransactionTile`**: Themed Material `Card` and `InkWell` provide standard surface and interaction states.
-- **`MoneyText`**: Dynamic colored text using `AppTheme.incomeAccent` and `AppTheme.expenseAccent`.
+- **Income & expense amount colors**: `AppTheme.incomeAmountColor` and `AppTheme.expenseAmountColor` provide the shared light/dark transaction shades. Transaction rows, daily net totals, entry amounts, dashboard summaries, budget spend, and Statistics financial metrics/charts use these tokens; category-specific chart colors and non-financial error states remain semantic.
+- **`MoneyText`**: Dynamic colored text using the shared income/expense amount color tokens.
 
 ### Transactions and categories
 
@@ -87,7 +89,8 @@ Architecture rules currently applied:
 - Category save returns silently without a success SnackBar.
 - Transaction creation and editing use `TransactionFormScreen`.
 - **Segmented Filter** (`lib/shared/widgets/fluid_segmented_control.dart`): Wraps Material `SegmentedButton` for transaction filters and expense/income selection.
-- **Search Field** (`lib/features/transactions/presentation/widgets/transaction_search_bar.dart`): Uses Material `SearchBar` with an accessible clear action.
+- **Search & Input Fields**: `AppTheme` centralizes shared filled surfaces, rounded outlines, spacing, and icon/label colors in `InputDecorationTheme` and `SearchBarThemeData`. SearchBar, TextField, and TextFormField controls use these theme defaults; individual fields customize only their content and icons.
+- **Search Field** (`lib/features/transactions/presentation/widgets/transaction_search_bar.dart`): Uses Material `SearchBar` with an accessible clear action and the shared search theme.
 - **Date Section Headers** (`lib/features/transactions/presentation/widgets/transaction_date_header.dart`): Grouped calendar days displaying friendly titles (`Today, Nov 5`, `Yesterday, Nov 4`) with color-coded daily net totals.
 - **Tactile Swipe Dismissal**: `Dismissible` with `HapticFeedback.mediumImpact()` triggered when swiping reaches the threshold, paired with a rounded red delete action background.
 
@@ -102,11 +105,12 @@ Architecture rules currently applied:
 
 ### Budgets & Categories Polish
 
-- **Budget Progress** (`lib/shared/widgets/spring_progress_bar.dart`): Uses Material `LinearProgressIndicator` with semantic progress colors.
-- **`BudgetCard` and `BudgetScreen`**: Use themed Material surfaces and standard actions without gradient hero surfaces.
-- **`BudgetFormDialog`**: Uses Material choice controls and a themed save action.
+- **Budget Progress** (`lib/shared/widgets/spring_progress_bar.dart`): Uses Material `LinearProgressIndicator` with the shared income/expense shades and amber warning color.
+- **`BudgetCard` and `BudgetScreen`**: Category budgets use a responsive square-card grid; tapping a card opens its edit sheet, while deletion remains a separate card action.
+- **`BudgetFormSheet`**: Opens as a rounded, scrollable modal bottom sheet with a compact header, category choices, monthly limit controls, and paired Cancel / Save actions.
 - **Budget Category Picker**: New budgets show up to three recently used expense categories, falling back to the first three expense categories when there is no history. The animated `More` section provides search. No category is selected by default; the user must choose one. After selection, the list collapses, search clears, and the selected category is pinned first among the recent chips. Editing an existing budget retains its assigned category.
-- **`CategoriesScreen`**: Uses a Material segmented type switcher, category cards/list tiles, and a retryable error state.
+- **`CategoriesScreen`**: Uses a Material segmented type switcher, a configurable List/Grid layout, and a retryable error state. Grid columns can follow the existing responsive layout or be set to 2–4, adapting down on narrow screens. Tapping a category opens the existing full-screen form prefilled for editing; creating a category still uses the same full-screen form layout. The icon picker supports a custom emoji or text symbol stored with a `custom:` prefix and rendered by the shared `CategoryIcon` widget.
+- **Budget & category layouts**: Settings → Appearance → Budgets & categories independently selects List or Grid for each screen. Grid layouts expose an Auto/2/3/4 columns-per-row setting; Auto preserves each screen's existing responsive grid. Layout mode and column preference are persisted in `AppearancePreferences`; both screens default to Grid.
 
 ### Currency
 
@@ -129,7 +133,7 @@ Architecture rules currently applied:
   - Built-in font options: `Google Sans` (bundled default), `System Default`, `Serif`, and `Monospace`.
   - **Custom Device Font:** Imports `.ttf` / `.otf` files offline via `FilePicker`, copies the font to app-private `custom_fonts/`, loads it dynamically via `FontLoader` (with unique timestamped family names so swapping fonts updates live), and reloads on app startup in `main.dart`.
   - **Font Attributes:** Live preview plus sliders/controls for font size scale (`85%`–`130%` via `MediaQuery.textScaler`), font weight (`Light`, `Regular`, `Medium`, `Bold`), line height (`0.85x`–`1.40x`), and letter spacing (`-0.5`–`+1.0`), with a `Reset font` action.
-- **Dashboard & Stats Visibility (`AppearancePreferences`):** Expandable **Dashboard layout** (8 toggles: overview header, net balance card, expense card, income card, spending overview chart, budgets shortcut, categories shortcut, recent transactions) and **Stats & charts** (11 toggles: income, expenses, net, and transactions metrics plus daily spending heatmap, monthly cash flow, expense trend, category breakdown, weekday radar, daily spend scatter, and budget utilization charts), with per-card `Show all` and a full `Reset appearance` action.
+- **Dashboard, Stats & Screen Layouts (`AppearancePreferences`):** Expandable **Dashboard layout** (8 visibility toggles: overview header, net balance card, expense card, income card, dashboard chart, budgets shortcut, categories shortcut, recent transactions), with an icon-card grid bottom sheet for chart selection. **Stats & charts** has 11 visibility toggles: income, expenses, net, and transactions metrics plus daily spending heatmap, monthly cash flow, expense trend, category breakdown, weekday radar, daily spend scatter, and budget utilization charts. **Budgets & categories** independently configure List/Grid mode and Auto/2/3/4 grid columns. Both visibility cards have `Show all`; Appearance also has a full `Reset appearance` action.
 - Persisted in `SharedPreferences` via `ThemeService` (`app_theme_mode`, `app_appearance_preferences`), exposed through `ThemeRepository` / `ThemeRepositoryImpl`, `themeModeProvider`, and `appearancePreferencesProvider`, and consumed by `FynzaApp`, `DashboardScreen`, and `StatisticsScreen`.
 
 ### Shared month selection

@@ -26,6 +26,7 @@ class SpendingOverviewCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final currency = ref.watch(selectedCurrencyProvider);
     final isDark = theme.brightness == Brightness.dark;
+    final expenseAmountColor = AppTheme.expenseAmountColor(theme.brightness);
     final visibleSpendings = spendings.take(4).toList();
     final remainingSpendings = spendings.skip(4).toList();
     final visibleTotal = visibleSpendings.fold<int>(
@@ -123,6 +124,7 @@ class SpendingOverviewCard extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelMedium?.copyWith(
+                              color: expenseAmountColor,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.4,
                             ),
@@ -228,6 +230,7 @@ class _OverviewLegendRow extends StatelessWidget {
           Text(
             CurrencyFormatter.formatCents(totalCents, currency),
             style: theme.textTheme.labelSmall?.copyWith(
+              color: AppTheme.expenseAmountColor(theme.brightness),
               fontWeight: FontWeight.w700,
             ),
           ),

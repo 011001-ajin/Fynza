@@ -302,10 +302,9 @@ class _CaptureInboxViewState extends ConsumerState<CaptureInboxView>
   ) {
     final theme = Theme.of(context);
     final isExpense = item.type.isExpense;
-    final isDark = theme.brightness == Brightness.dark;
     final amountColor = isExpense
-        ? (isDark ? AppTheme.expenseAccentDark : AppTheme.expenseAccent)
-        : (isDark ? AppTheme.incomeAccentDark : AppTheme.incomeAccent);
+        ? AppTheme.expenseAmountColor(theme.brightness)
+        : AppTheme.incomeAmountColor(theme.brightness);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
@@ -475,10 +474,9 @@ class _CaptureInboxViewState extends ConsumerState<CaptureInboxView>
   ) {
     final theme = Theme.of(context);
     final isExpense = item.type.isExpense;
-    final isDark = theme.brightness == Brightness.dark;
     final amountColor = isExpense
-        ? (isDark ? AppTheme.expenseAccentDark : AppTheme.expenseAccent)
-        : (isDark ? AppTheme.incomeAccentDark : AppTheme.incomeAccent);
+        ? AppTheme.expenseAmountColor(theme.brightness)
+        : AppTheme.incomeAmountColor(theme.brightness);
 
     return Card(
       elevation: 0,

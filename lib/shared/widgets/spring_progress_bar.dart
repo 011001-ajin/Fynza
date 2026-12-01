@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+
 class SpringProgressBar extends StatelessWidget {
   final double value;
   final double height;
@@ -14,18 +16,19 @@ class SpringProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     final progressColor = value > 1
-        ? colors.error
+        ? AppTheme.expenseAmountColor(theme.brightness)
         : value >= 0.8
-        ? colors.tertiary
-        : colors.primary;
+        ? AppTheme.budgetWarningAccent
+        : AppTheme.incomeAmountColor(theme.brightness);
 
     return LinearProgressIndicator(
       value: value.clamp(0, 1),
       minHeight: height,
       color: progressColor,
-      backgroundColor: backgroundColor ?? colors.surfaceContainerHighest,
+      backgroundColor:
+          backgroundColor ?? theme.colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(height / 2),
     );
   }

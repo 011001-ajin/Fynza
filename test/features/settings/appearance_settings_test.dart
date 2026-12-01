@@ -8,6 +8,7 @@ import 'package:fynza/core/services/theme_service.dart';
 import 'package:fynza/core/theme/app_theme.dart';
 import 'package:fynza/features/dashboard/presentation/view_models/dashboard_notifier.dart';
 import 'package:fynza/features/dashboard/presentation/views/dashboard_screen.dart';
+import 'package:fynza/features/dashboard/presentation/widgets/dashboard_chart.dart';
 import 'package:fynza/features/settings/presentation/views/settings_screen.dart';
 import 'package:fynza/features/statistics/presentation/views/statistics_screen.dart';
 import 'package:fynza/features/statistics/presentation/view_models/statistics_providers.dart';
@@ -16,6 +17,7 @@ import 'package:fynza/shared/domain/repositories/dashboard_overview_repository.d
 import 'package:fynza/shared/models/app_font_settings.dart';
 import 'package:fynza/shared/models/app_theme_mode.dart';
 import 'package:fynza/shared/models/app_theme_style.dart';
+import 'package:fynza/shared/models/dashboard_chart_option.dart';
 import 'package:fynza/shared/models/appearance_preferences.dart';
 import 'package:fynza/shared/providers/theme_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -210,12 +212,47 @@ void main() {
       lineHeightScale: 1.2,
       showDashboardNetBalance: false,
       showDashboardSpendingChart: false,
+      dashboardChartOption: DashboardChartOption.budgetUtilization,
       showStatsHeatmap: false,
       showStatsRadarChart: false,
+      budgetViewMode: ScreenViewMode.list,
+      budgetGridColumns: 4,
+      categoryViewMode: ScreenViewMode.grid,
+      categoryGridColumns: 2,
     );
     await service.setAppearancePreferences(custom);
     expect(service.getAppearancePreferences(), custom);
   });
+
+  test(
+    'older appearance settings retain responsive screen layout defaults',
+    () {
+      final preferences = AppearancePreferences.decode(
+        '{"showDashboardHeader":false}',
+      );
+
+      expect(preferences.showDashboardHeader, isFalse);
+      expect(preferences.budgetViewMode, ScreenViewMode.grid);
+      expect(
+        preferences.budgetGridColumns,
+        AppearancePreferences.responsiveGridColumns,
+      );
+      expect(
+        preferences.categoryGridColumns,
+        AppearancePreferences.responsiveGridColumns,
+      );
+      expect(
+        preferences
+            .copyWith(budgetGridColumns: 1, categoryGridColumns: 8)
+            .budgetGridColumns,
+        2,
+      );
+      expect(
+        preferences.copyWith(categoryGridColumns: 8).categoryGridColumns,
+        4,
+      );
+    },
+  );
 
   testWidgets(
     'Style & colors and Font & typography sections customize app theme, font, custom font, and attributes',
@@ -382,9 +419,39 @@ void main() {
       await tester.tap(find.text('Net balance card'));
       await _pumpUi(tester);
 
-      await tester.ensureVisible(find.text('Spending overview chart'));
+      await tester.ensureVisible(find.text('Chart to display'));
       await _pumpUi(tester);
-      await tester.tap(find.text('Spending overview chart'));
+      await tester.tap(find.text('Chart to display'));
+      await _pumpUi(tester);
+      expect(find.text('Choose a dashboard chart'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('dashboard-chart-monthlyCashFlow')),
+      );
+      await _pumpUi(tester);
+      expect(find.text('Income vs expenses'), findsOneWidget);
+      expect(
+        AppearancePreferences.decode(
+          prefs.getString('app_appearance_preferences'),
+        ).dashboardChartOption,
+        DashboardChartOption.monthlyCashFlow,
+      );
+
+      await tester.tap(find.byIcon(Icons.dashboard_outlined));
+      await _pumpUi(tester);
+      expect(
+        find.descendant(
+          of: find.byType(DashboardScreen),
+          matching: find.text('Monthly cash flow'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await _pumpUi(tester);
+
+      await tester.ensureVisible(find.text('Dashboard chart'));
+      await _pumpUi(tester);
+      await tester.tap(find.text('Dashboard chart'));
       await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Stats & charts'));
@@ -407,6 +474,7 @@ void main() {
       await _pumpUi(tester);
       expect(find.text('Net balance'), findsNothing);
       expect(find.text('Spending overview'), findsNothing);
+      expect(find.byType(DashboardChart), findsNothing);
       expect(find.text('Expense'), findsOneWidget);
 
       // Verify Stats reflects hidden heatmap and income metric
@@ -436,10 +504,55 @@ void main() {
         findsOneWidget,
       );
 
-      // Reset appearance from Settings
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await _pumpUi(tester);
-      await tester.ensureVisible(find.text('Reset appearance'));
+      final settingsScrollable = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(settingsScrollable.first, const Offset(0, 1200));
+      await _pumpUi(tester);
+      await tester.scrollUntilVisible(
+        find.text('Budgets & categories'),
+        250,
+        scrollable: settingsScrollable.first,
+      );
+      await _pumpUi(tester);
+      await tester.tap(find.text('Budgets & categories'));
+      await _pumpUi(tester);
+
+      await tester.ensureVisible(find.text('Budgets'));
+      await _pumpUi(tester);
+      await tester.tap(find.text('List').first);
+      await _pumpUi(tester);
+      await tester.scrollUntilVisible(
+        find.text('Categories'),
+        150,
+        scrollable: settingsScrollable.first,
+      );
+      await _pumpUi(tester);
+      expect(find.text('Columns per row'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('4'),
+        100,
+        scrollable: settingsScrollable.first,
+      );
+      await tester.tap(find.text('4'));
+      await _pumpUi(tester);
+
+      final savedLayouts = AppearancePreferences.decode(
+        prefs.getString('app_appearance_preferences'),
+      );
+      expect(savedLayouts.budgetViewMode, ScreenViewMode.list);
+      expect(savedLayouts.categoryViewMode, ScreenViewMode.grid);
+      expect(savedLayouts.categoryGridColumns, 4);
+
+      // Reset appearance from Settings
+      await tester.scrollUntilVisible(
+        find.text('Reset appearance'),
+        250,
+        scrollable: settingsScrollable.first,
+      );
       await _pumpUi(tester);
       await tester.tap(find.text('Reset appearance'));
       await _pumpUi(tester);

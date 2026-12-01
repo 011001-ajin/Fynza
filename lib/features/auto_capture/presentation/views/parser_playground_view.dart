@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/providers/currency_provider.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/providers/app_alert_provider.dart';
@@ -121,12 +122,8 @@ class _ParserPlaygroundViewState extends ConsumerState<ParserPlaygroundView> {
               TextField(
                 controller: _controller,
                 maxLines: 4,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   hintText: 'Paste SMS message here...',
-                  border: const OutlineInputBorder(),
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest
-                      .withAlpha(80),
                 ),
                 onChanged: (_) => _parse(),
               ),
@@ -199,8 +196,8 @@ class _ParserPlaygroundViewState extends ConsumerState<ParserPlaygroundView> {
     final parsed = result as ParsedTransaction;
     final isExpense = parsed.type.isExpense;
     final typeColor = isExpense
-        ? theme.colorScheme.error
-        : theme.colorScheme.primary;
+        ? AppTheme.expenseAmountColor(theme.brightness)
+        : AppTheme.incomeAmountColor(theme.brightness);
 
     return Card(
       child: Padding(

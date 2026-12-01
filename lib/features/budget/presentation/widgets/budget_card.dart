@@ -10,14 +10,16 @@ import '../../../../shared/widgets/spring_progress_bar.dart';
 
 class BudgetCard extends ConsumerWidget {
   final BudgetOverview overview;
-  final VoidCallback? onEdit;
+  final VoidCallback? onTap;
   final VoidCallback? onDelete;
+  final bool isListLayout;
 
   const BudgetCard({
     super.key,
     required this.overview,
-    this.onEdit,
+    this.onTap,
     this.onDelete,
+    this.isListLayout = false,
   });
 
   @override
@@ -31,122 +33,251 @@ class BudgetCard extends ConsumerWidget {
     final percentInt = (progress * 100).toInt();
 
     final statusColor = isOver
-        ? theme.colorScheme.error
+        ? AppTheme.expenseAmountColor(theme.brightness)
         : (progress >= 0.8
               ? AppTheme.budgetWarningAccent
-              : AppTheme.tealAccent);
+              : AppTheme.incomeAmountColor(theme.brightness));
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    if (isListLayout) {
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: Color(category.color).withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: CategoryIcon(
                     iconKey: category.icon,
                     colorValue: category.color,
-                    size: 24,
+                    size: 23,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        category.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.2,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              category.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            isOver ? 'Over' : '$percentInt%',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Spent ${CurrencyFormatter.formatCents(overview.spentCents, currency)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.expenseAmountColor(
+                                  theme.brightness,
+                                ),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Limit ${CurrencyFormatter.formatCents(budget.amountLimit, currency)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      SpringProgressBar(value: progress, height: 6),
+                      const SizedBox(height: 4),
                       Text(
                         isOver
                             ? 'Over budget by ${CurrencyFormatter.formatCents(overview.spentCents - budget.amountLimit, currency)}'
                             : '${CurrencyFormatter.formatCents(overview.remainingCents, currency)} remaining',
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
                           color: isOver
-                              ? theme.colorScheme.error
-                              : theme.colorScheme.onSurfaceVariant,
-                          fontWeight: isOver
-                              ? FontWeight.bold
-                              : FontWeight.w500,
+                              ? AppTheme.expenseAmountColor(theme.brightness)
+                              : AppTheme.incomeAmountColor(theme.brightness),
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                 ),
-                // Status Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isOver ? 'Over Limit' : '$percentInt%',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: statusColor,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (onEdit != null)
-                  IconButton(
-                    tooltip: 'Edit budget',
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined),
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
                 if (onDelete != null)
                   IconButton(
                     tooltip: 'Delete budget',
                     onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline_rounded),
                     color: theme.colorScheme.error,
+                    iconSize: 20,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
+                    padding: EdgeInsets.zero,
                   ),
               ],
             ),
-            const SizedBox(height: 16),
-            // Physics-animated gradient progress bar
-            SpringProgressBar(value: progress, height: 9),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Spent: ${CurrencyFormatter.formatCents(overview.spentCents, currency)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.1,
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Color(category.color).withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: CategoryIcon(
+                      iconKey: category.icon,
+                      colorValue: category.color,
+                      size: 21,
+                    ),
                   ),
-                ),
-                Text(
-                  'Limit: ${CurrencyFormatter.formatCents(budget.amountLimit, currency)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.1,
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isOver ? 'Over' : '$percentInt%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
                   ),
+                  if (onDelete != null)
+                    IconButton(
+                      tooltip: 'Delete budget',
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      color: theme.colorScheme.error,
+                      iconSize: 20,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                category.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.2,
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Spent',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                CurrencyFormatter.formatCents(overview.spentCents, currency),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: AppTheme.expenseAmountColor(theme.brightness),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const Spacer(),
+              SpringProgressBar(value: progress, height: 8),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isOver
+                          ? 'Over budget by ${CurrencyFormatter.formatCents(overview.spentCents - budget.amountLimit, currency)}'
+                          : '${CurrencyFormatter.formatCents(overview.remainingCents, currency)} remaining',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isOver
+                            ? AppTheme.expenseAmountColor(theme.brightness)
+                            : AppTheme.incomeAmountColor(theme.brightness),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Limit ${CurrencyFormatter.formatCents(budget.amountLimit, currency)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

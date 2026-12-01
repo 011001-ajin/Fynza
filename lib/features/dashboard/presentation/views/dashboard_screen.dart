@@ -12,7 +12,7 @@ import '../../../../shared/providers/theme_provider.dart';
 import '../../../../shared/widgets/month_selector.dart';
 import '../../../../shared/widgets/transaction_tile.dart';
 import '../view_models/dashboard_notifier.dart';
-import '../widgets/spending_pie_chart.dart';
+import '../widgets/dashboard_chart.dart';
 import '../widgets/summary_cards.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -65,16 +65,15 @@ class DashboardScreen extends ConsumerWidget {
       body: dashboardState.isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-                onRefresh: () async {
-                  if (CaptureConstants.isEnabled &&
-                      summary.autoCaptureEnabled) {
-                    await ref
-                        .read(dashboardNotifierProvider.notifier)
-                        .refreshCaptureQueue();
-                  }
-                },
-                child: FadingScrollBoundary(
-                  child: SingleChildScrollView(
+              onRefresh: () async {
+                if (CaptureConstants.isEnabled && summary.autoCaptureEnabled) {
+                  await ref
+                      .read(dashboardNotifierProvider.notifier)
+                      .refreshCaptureQueue();
+                }
+              },
+              child: FadingScrollBoundary(
+                child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
                   ),
@@ -161,7 +160,8 @@ class DashboardScreen extends ConsumerWidget {
                       ],
 
                       if (appearance.showDashboardSpendingChart) ...[
-                        SpendingOverviewCard(
+                        DashboardChart(
+                          option: appearance.dashboardChartOption,
                           spendings: summary.categorySpendings,
                           totalExpenseCents: summary.totalExpenseCents,
                           onDetails: () {
@@ -329,8 +329,8 @@ class DashboardScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                ),
               ),
+            ),
     );
   }
 }

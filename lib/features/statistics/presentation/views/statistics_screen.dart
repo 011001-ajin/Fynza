@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/app_currency.dart';
 import '../../../../shared/models/appearance_preferences.dart';
@@ -117,7 +118,7 @@ class _StatisticsContent extends StatelessWidget {
                         summary.incomeCents,
                         currency,
                       ),
-                      color: theme.colorScheme.tertiary,
+                      color: AppTheme.incomeAmountColor(theme.brightness),
                     ),
                   if (appearance.showStatsExpense)
                     _MetricCard(
@@ -127,7 +128,7 @@ class _StatisticsContent extends StatelessWidget {
                         summary.expenseCents,
                         currency,
                       ),
-                      color: theme.colorScheme.error,
+                      color: AppTheme.expenseAmountColor(theme.brightness),
                     ),
                   if (appearance.showStatsNet)
                     _MetricCard(
@@ -137,9 +138,11 @@ class _StatisticsContent extends StatelessWidget {
                         yearNetCents,
                         currency,
                       ),
-                      color: yearNetCents < 0
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.primary,
+                      color: yearNetCents > 0
+                          ? AppTheme.incomeAmountColor(theme.brightness)
+                          : (yearNetCents < 0
+                                ? AppTheme.expenseAmountColor(theme.brightness)
+                                : theme.colorScheme.onSurfaceVariant),
                     ),
                   if (appearance.showStatsTransactionCount)
                     _MetricCard(

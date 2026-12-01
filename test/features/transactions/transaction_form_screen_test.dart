@@ -45,6 +45,12 @@ void main() {
       expect(find.text('Date'), findsOneWidget);
       expect(find.text('Add transaction'), findsOneWidget);
 
+      final amountField = tester.widget<TextField>(
+        find.byType(TextField).first,
+      );
+      expect(amountField.decoration?.prefixText, endsWith(' '));
+      expect(amountField.decoration?.prefixIcon, isNull);
+
       await testDb.close();
       await tester.pump();
     });

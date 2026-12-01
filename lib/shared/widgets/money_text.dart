@@ -22,17 +22,14 @@ class MoneyText extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final currency = ref.watch(selectedCurrencyProvider);
     final baseStyle = style ?? theme.textTheme.titleMedium;
 
     Color? textColor = baseStyle?.color;
     if (type != null) {
-      if (type == TransactionType.income) {
-        textColor = isDark ? const Color(0xFF81C784) : AppTheme.incomeAccent;
-      } else {
-        textColor = isDark ? const Color(0xFFFF8A80) : AppTheme.expenseAccent;
-      }
+      textColor = type == TransactionType.income
+          ? AppTheme.incomeAmountColor(theme.brightness)
+          : AppTheme.expenseAmountColor(theme.brightness);
     }
 
     String formatted = CurrencyFormatter.formatCents(cents, currency);

@@ -140,8 +140,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
     final isIncome = formState.type == TransactionType.income;
     final amountColor = isIncome
-        ? AppTheme.tealAccent
-        : theme.colorScheme.error;
+        ? AppTheme.incomeAmountColor(theme.brightness)
+        : AppTheme.expenseAmountColor(theme.brightness);
 
     return Scaffold(
       appBar: AppBar(
@@ -231,35 +231,18 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       ),
                       cursorRadius: const Radius.circular(2),
                       decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        prefixIcon: Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Text(
-                            currency.symbol,
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: amountColor.withValues(alpha: 0.7),
-                              letterSpacing: -1.0,
-                            ),
-                          ),
-                        ),
-                        prefixIconConstraints: const BoxConstraints(
-                          minWidth: 0,
-                          minHeight: 0,
+                        prefixText: '${currency.symbol} ',
+                        prefixStyle: theme.textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: amountColor.withValues(alpha: 0.7),
+                          letterSpacing: -1.0,
                         ),
                         hintText: '0.00',
                         hintStyle: theme.textTheme.displaySmall?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.3,
-                          ),
+                          color: theme.colorScheme.onSurfaceVariant,
                           letterSpacing: -1.0,
                         ),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
                       ),
                       onChanged: _onAmountChanged,
                     ),
@@ -480,12 +463,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                                     Icons.close_rounded,
                                                   ),
                                                 ),
-                                          isDense: true,
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              14,
-                                            ),
-                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 12),
@@ -549,48 +526,16 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               const SizedBox(height: 14),
 
               // Note Input
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
+              TextField(
+                controller: _noteController,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  letterSpacing: -0.1,
                 ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? theme.colorScheme.surfaceContainerHighest.withValues(
-                          alpha: 0.35,
-                        )
-                      : theme.colorScheme.surfaceContainerHigh.withValues(
-                          alpha: 0.45,
-                        ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark
-                        ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.04),
-                  ),
+                decoration: const InputDecoration(
+                  hintText: 'Note (Optional, e.g. Lunch with team)',
+                  prefixIcon: Icon(Icons.edit_note_rounded, size: 24),
                 ),
-                child: TextField(
-                  controller: _noteController,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    letterSpacing: -0.1,
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    hintText: 'Note (Optional, e.g. Lunch with team)',
-                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
-                    ),
-                    icon: Icon(
-                      Icons.edit_note_rounded,
-                      size: 24,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  onChanged: formNotifier.setNote,
-                ),
+                onChanged: formNotifier.setNote,
               ),
               const SizedBox(height: 24),
 

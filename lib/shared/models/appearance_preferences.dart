@@ -2,11 +2,30 @@ import 'dart:convert';
 
 import 'app_font_settings.dart';
 import 'app_theme_style.dart';
+import 'dashboard_chart_option.dart';
+
+enum ScreenViewMode {
+  list('List'),
+  grid('Grid');
+
+  final String label;
+
+  const ScreenViewMode(this.label);
+
+  static ScreenViewMode fromName(String? name) {
+    return ScreenViewMode.values.firstWhere(
+      (mode) => mode.name == name,
+      orElse: () => ScreenViewMode.grid,
+    );
+  }
+}
 
 /// Persisted visibility, color style, and typography settings for Fynza.
 class AppearancePreferences {
   static const int dashboardOptionCount = 8;
   static const int statsOptionCount = 11;
+  static const int responsiveGridColumns = 0;
+  static const List<int> gridColumnOptions = [responsiveGridColumns, 2, 3, 4];
   static const double minFontScale = 0.85;
   static const double maxFontScale = 1.30;
   static const double minLetterSpacingOffset = -0.5;
@@ -32,6 +51,7 @@ class AppearancePreferences {
   final bool showDashboardExpense;
   final bool showDashboardIncome;
   final bool showDashboardSpendingChart;
+  final DashboardChartOption dashboardChartOption;
   final bool showDashboardBudgets;
   final bool showDashboardCategories;
   final bool showDashboardRecentTransactions;
@@ -51,6 +71,17 @@ class AppearancePreferences {
   final bool showStatsScatterChart;
   final bool showStatsBudgetChart;
 
+  // Budget and category screen layouts
+  final ScreenViewMode budgetViewMode;
+  final int budgetGridColumns;
+  final ScreenViewMode categoryViewMode;
+  final int categoryGridColumns;
+
+  static int _normalizeGridColumns(int columns) {
+    if (columns == responsiveGridColumns) return responsiveGridColumns;
+    return columns.clamp(2, gridColumnOptions.last).toInt();
+  }
+
   const AppearancePreferences({
     this.themeStyle = AppThemeStyle.amber,
     this.amoledDark = false,
@@ -67,6 +98,7 @@ class AppearancePreferences {
     this.showDashboardExpense = true,
     this.showDashboardIncome = true,
     this.showDashboardSpendingChart = true,
+    this.dashboardChartOption = DashboardChartOption.spendingOverview,
     this.showDashboardBudgets = true,
     this.showDashboardCategories = true,
     this.showDashboardRecentTransactions = true,
@@ -81,6 +113,10 @@ class AppearancePreferences {
     this.showStatsRadarChart = true,
     this.showStatsScatterChart = true,
     this.showStatsBudgetChart = true,
+    this.budgetViewMode = ScreenViewMode.grid,
+    this.budgetGridColumns = responsiveGridColumns,
+    this.categoryViewMode = ScreenViewMode.grid,
+    this.categoryGridColumns = responsiveGridColumns,
   });
 
   bool get hasCustomFont =>
@@ -175,6 +211,7 @@ class AppearancePreferences {
     bool? showDashboardExpense,
     bool? showDashboardIncome,
     bool? showDashboardSpendingChart,
+    DashboardChartOption? dashboardChartOption,
     bool? showDashboardBudgets,
     bool? showDashboardCategories,
     bool? showDashboardRecentTransactions,
@@ -189,6 +226,10 @@ class AppearancePreferences {
     bool? showStatsRadarChart,
     bool? showStatsScatterChart,
     bool? showStatsBudgetChart,
+    ScreenViewMode? budgetViewMode,
+    int? budgetGridColumns,
+    ScreenViewMode? categoryViewMode,
+    int? categoryGridColumns,
   }) {
     return AppearancePreferences(
       themeStyle: themeStyle ?? this.themeStyle,
@@ -220,6 +261,7 @@ class AppearancePreferences {
       showDashboardIncome: showDashboardIncome ?? this.showDashboardIncome,
       showDashboardSpendingChart:
           showDashboardSpendingChart ?? this.showDashboardSpendingChart,
+      dashboardChartOption: dashboardChartOption ?? this.dashboardChartOption,
       showDashboardBudgets: showDashboardBudgets ?? this.showDashboardBudgets,
       showDashboardCategories:
           showDashboardCategories ?? this.showDashboardCategories,
@@ -241,6 +283,14 @@ class AppearancePreferences {
       showStatsScatterChart:
           showStatsScatterChart ?? this.showStatsScatterChart,
       showStatsBudgetChart: showStatsBudgetChart ?? this.showStatsBudgetChart,
+      budgetViewMode: budgetViewMode ?? this.budgetViewMode,
+      budgetGridColumns: _normalizeGridColumns(
+        budgetGridColumns ?? this.budgetGridColumns,
+      ),
+      categoryViewMode: categoryViewMode ?? this.categoryViewMode,
+      categoryGridColumns: _normalizeGridColumns(
+        categoryGridColumns ?? this.categoryGridColumns,
+      ),
     );
   }
 
@@ -260,6 +310,7 @@ class AppearancePreferences {
     'showDashboardExpense': showDashboardExpense,
     'showDashboardIncome': showDashboardIncome,
     'showDashboardSpendingChart': showDashboardSpendingChart,
+    'dashboardChartOption': dashboardChartOption.name,
     'showDashboardBudgets': showDashboardBudgets,
     'showDashboardCategories': showDashboardCategories,
     'showDashboardRecentTransactions': showDashboardRecentTransactions,
@@ -274,6 +325,10 @@ class AppearancePreferences {
     'showStatsRadarChart': showStatsRadarChart,
     'showStatsScatterChart': showStatsScatterChart,
     'showStatsBudgetChart': showStatsBudgetChart,
+    'budgetViewMode': budgetViewMode.name,
+    'budgetGridColumns': budgetGridColumns,
+    'categoryViewMode': categoryViewMode.name,
+    'categoryGridColumns': categoryGridColumns,
   };
 
   String encode() => jsonEncode(toJson());
@@ -284,6 +339,14 @@ class AppearancePreferences {
       final value = json[key];
       if (value is num) {
         return value.toDouble().clamp(min, max).toDouble();
+      }
+      return fallback;
+    }
+
+    int readGridColumns(String key, int fallback) {
+      final value = json[key];
+      if (value is num) {
+        return _normalizeGridColumns(value.toInt());
       }
       return fallback;
     }
@@ -314,6 +377,9 @@ class AppearancePreferences {
       showDashboardExpense: readBool('showDashboardExpense'),
       showDashboardIncome: readBool('showDashboardIncome'),
       showDashboardSpendingChart: readBool('showDashboardSpendingChart'),
+      dashboardChartOption: DashboardChartOption.fromName(
+        json['dashboardChartOption'] as String?,
+      ),
       showDashboardBudgets: readBool('showDashboardBudgets'),
       showDashboardCategories: readBool('showDashboardCategories'),
       showDashboardRecentTransactions: readBool(
@@ -330,6 +396,20 @@ class AppearancePreferences {
       showStatsRadarChart: readBool('showStatsRadarChart'),
       showStatsScatterChart: readBool('showStatsScatterChart'),
       showStatsBudgetChart: readBool('showStatsBudgetChart'),
+      budgetViewMode: ScreenViewMode.fromName(
+        json['budgetViewMode'] as String?,
+      ),
+      budgetGridColumns: readGridColumns(
+        'budgetGridColumns',
+        responsiveGridColumns,
+      ),
+      categoryViewMode: ScreenViewMode.fromName(
+        json['categoryViewMode'] as String?,
+      ),
+      categoryGridColumns: readGridColumns(
+        'categoryGridColumns',
+        responsiveGridColumns,
+      ),
     );
   }
 
@@ -368,6 +448,7 @@ class AppearancePreferences {
           showDashboardExpense == other.showDashboardExpense &&
           showDashboardIncome == other.showDashboardIncome &&
           showDashboardSpendingChart == other.showDashboardSpendingChart &&
+          dashboardChartOption == other.dashboardChartOption &&
           showDashboardBudgets == other.showDashboardBudgets &&
           showDashboardCategories == other.showDashboardCategories &&
           showDashboardRecentTransactions ==
@@ -382,7 +463,11 @@ class AppearancePreferences {
           showStatsCategoryChart == other.showStatsCategoryChart &&
           showStatsRadarChart == other.showStatsRadarChart &&
           showStatsScatterChart == other.showStatsScatterChart &&
-          showStatsBudgetChart == other.showStatsBudgetChart;
+          showStatsBudgetChart == other.showStatsBudgetChart &&
+          budgetViewMode == other.budgetViewMode &&
+          budgetGridColumns == other.budgetGridColumns &&
+          categoryViewMode == other.categoryViewMode &&
+          categoryGridColumns == other.categoryGridColumns;
 
   @override
   int get hashCode => Object.hashAll([
@@ -401,6 +486,7 @@ class AppearancePreferences {
     showDashboardExpense,
     showDashboardIncome,
     showDashboardSpendingChart,
+    dashboardChartOption,
     showDashboardBudgets,
     showDashboardCategories,
     showDashboardRecentTransactions,
@@ -415,5 +501,9 @@ class AppearancePreferences {
     showStatsRadarChart,
     showStatsScatterChart,
     showStatsBudgetChart,
+    budgetViewMode,
+    budgetGridColumns,
+    categoryViewMode,
+    categoryGridColumns,
   ]);
 }

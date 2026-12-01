@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/models/appearance_preferences.dart';
+import '../../../../shared/models/budget_overview.dart';
 import '../../../../shared/providers/currency_provider.dart';
+import '../../../../shared/providers/theme_provider.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/providers/global_month_provider.dart';
 import '../../../../shared/providers/app_alert_provider.dart';
@@ -11,12 +15,12 @@ import '../../../../shared/widgets/month_selector.dart';
 import '../../../../shared/widgets/spring_progress_bar.dart';
 import '../view_models/budget_notifier.dart';
 import '../widgets/budget_card.dart';
-import '../widgets/budget_form_dialog.dart';
+import '../widgets/budget_form_sheet.dart';
 
 class BudgetScreen extends ConsumerWidget {
   const BudgetScreen({super.key});
 
-  void _showAddBudgetDialog(BuildContext context, WidgetRef ref) async {
+  void _showAddBudgetSheet(BuildContext context, WidgetRef ref) async {
     final budgetState = ref.read(budgetNotifierProvider);
     final expenseCategories = budgetState.categories
         .where((category) => !category.isIncome)
@@ -32,12 +36,10 @@ class BudgetScreen extends ConsumerWidget {
       return;
     }
 
-    final result = await showDialog<BudgetFormResult>(
+    final result = await BudgetFormSheet.show(
       context: context,
-      builder: (context) => BudgetFormDialog(
-        availableCategories: expenseCategories,
-        recentCategoryIds: budgetState.recentExpenseCategoryIds,
-      ),
+      availableCategories: expenseCategories,
+      recentCategoryIds: budgetState.recentExpenseCategoryIds,
     );
 
     if (result != null) {
@@ -56,6 +58,7 @@ class BudgetScreen extends ConsumerWidget {
     final budgetState = ref.watch(budgetNotifierProvider);
     final budgetNotifier = ref.read(budgetNotifierProvider.notifier);
     final currency = ref.watch(selectedCurrencyProvider);
+    final appearance = ref.watch(appearancePreferencesProvider);
     final selectedMonth = ref.watch(globalMonthProvider);
     final monthNotifier = ref.read(globalMonthProvider.notifier);
 
@@ -63,6 +66,54 @@ class BudgetScreen extends ConsumerWidget {
         budgetState.totalSpentCents > budgetState.totalBudgetedCents;
     final overallProgress = budgetState.overallProgress;
     final overallPercent = (overallProgress * 100).toInt();
+
+    Widget buildBudgetCard(BudgetOverview item, {bool isListLayout = false}) {
+      return BudgetCard(
+        overview: item,
+        isListLayout: isListLayout,
+        onTap: () async {
+          final result = await BudgetFormSheet.show(
+            context: context,
+            availableCategories: [item.category],
+            recentCategoryIds: budgetState.recentExpenseCategoryIds,
+            initialCategoryId: item.category.id,
+            initialLimitCents: item.budget.amountLimit,
+          );
+          if (result != null) {
+            await budgetNotifier.setBudget(
+              categoryId: result.categoryId,
+              amountLimitCents: result.amountLimitCents,
+            );
+          }
+        },
+        onDelete: () async {
+          final confirm = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Delete Budget?'),
+              content: Text('Remove budget limit for "${item.category.name}"?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.colorScheme.error,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+          );
+
+          if (confirm == true) {
+            await budgetNotifier.deleteBudget(item.budget.id);
+          }
+        },
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -79,7 +130,7 @@ class BudgetScreen extends ConsumerWidget {
       body: budgetState.isLoading
           ? const Center(child: CircularProgressIndicator())
           : FadingScrollBoundary(
-            child: SingleChildScrollView(
+              child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -116,7 +167,9 @@ class BudgetScreen extends ConsumerWidget {
                                     decoration: BoxDecoration(
                                       color:
                                           (isOverOverall
-                                                  ? theme.colorScheme.error
+                                                  ? AppTheme.expenseAmountColor(
+                                                      theme.brightness,
+                                                    )
                                                   : theme.colorScheme.primary)
                                               .withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(8),
@@ -129,7 +182,9 @@ class BudgetScreen extends ConsumerWidget {
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: isOverOverall
-                                                ? theme.colorScheme.error
+                                                ? AppTheme.expenseAmountColor(
+                                                    theme.brightness,
+                                                  )
                                                 : theme.colorScheme.primary,
                                           ),
                                     ),
@@ -165,7 +220,9 @@ class BudgetScreen extends ConsumerWidget {
                                             ?.copyWith(
                                               fontWeight: FontWeight.w800,
                                               color:
-                                                  theme.colorScheme.onSurface,
+                                                  AppTheme.expenseAmountColor(
+                                                    theme.brightness,
+                                                  ),
                                               letterSpacing: -0.5,
                                             ),
                                       ),
@@ -245,69 +302,59 @@ class BudgetScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: budgetState.overviews.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final item = budgetState.overviews[index];
-                          return BudgetCard(
-                            overview: item,
-                            onEdit: () async {
-                              final result = await showDialog<BudgetFormResult>(
-                                context: context,
-                                builder: (context) => BudgetFormDialog(
-                                  availableCategories: [item.category],
-                                  recentCategoryIds:
-                                      budgetState.recentExpenseCategoryIds,
-                                  initialCategoryId: item.category.id,
-                                  initialLimitCents: item.budget.amountLimit,
-                                ),
-                              );
-                              if (result != null) {
-                                await budgetNotifier.setBudget(
-                                  categoryId: result.categoryId,
-                                  amountLimitCents: result.amountLimitCents,
-                                );
-                              }
-                            },
-                            onDelete: () async {
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Delete Budget?'),
-                                  content: Text(
-                                    'Remove budget limit for "${item.category.name}"?',
+                      if (appearance.budgetViewMode == ScreenViewMode.grid)
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final maxColumnCount =
+                                ((constraints.maxWidth + 12) / 162)
+                                    .floor()
+                                    .clamp(
+                                      1,
+                                      AppearancePreferences
+                                          .gridColumnOptions
+                                          .last,
+                                    );
+                            final crossAxisCount =
+                                appearance.budgetGridColumns ==
+                                    AppearancePreferences.responsiveGridColumns
+                                ? constraints.maxWidth < 320
+                                      ? 1
+                                      : (constraints.maxWidth < 620
+                                            ? 2
+                                            : (constraints.maxWidth < 900
+                                                  ? 3
+                                                  : 4))
+                                : appearance.budgetGridColumns
+                                      .clamp(1, maxColumnCount)
+                                      .toInt();
+                            return GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: crossAxisCount,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 1,
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(context).pop(false),
-                                      child: const Text('Cancel'),
-                                    ),
-                                    FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            theme.colorScheme.error,
-                                      ),
-                                      onPressed: () =>
-                                          Navigator.of(context).pop(true),
-                                      child: const Text('Delete'),
-                                    ),
-                                  ],
-                                ),
-                              );
-
-                              if (confirm == true) {
-                                await budgetNotifier.deleteBudget(
-                                  item.budget.id,
-                                );
-                              }
-                            },
-                          );
-                        },
-                      ),
+                              itemCount: budgetState.overviews.length,
+                              itemBuilder: (context, index) =>
+                                  buildBudgetCard(budgetState.overviews[index]),
+                            );
+                          },
+                        )
+                      else
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: budgetState.overviews.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) => buildBudgetCard(
+                            budgetState.overviews[index],
+                            isListLayout: true,
+                          ),
+                        ),
                     ] else ...[
                       EmptyState(
                         icon: Icons.pie_chart_outline_rounded,
@@ -315,7 +362,7 @@ class BudgetScreen extends ConsumerWidget {
                         subtitle:
                             'Set monthly spending limits for categories to stay on track.',
                         action: FilledButton.tonalIcon(
-                          onPressed: () => _showAddBudgetDialog(context, ref),
+                          onPressed: () => _showAddBudgetSheet(context, ref),
                           icon: const Icon(Icons.add),
                           label: const Text('Set Budget'),
                         ),
@@ -325,10 +372,10 @@ class BudgetScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-          ),
+            ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'budget_fab',
-        onPressed: () => _showAddBudgetDialog(context, ref),
+        onPressed: () => _showAddBudgetSheet(context, ref),
         tooltip: 'Set Budget',
         child: const Icon(Icons.add),
       ),

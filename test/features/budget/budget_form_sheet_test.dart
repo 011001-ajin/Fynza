@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fynza/core/services/currency_service.dart';
-import 'package:fynza/features/budget/presentation/widgets/budget_form_dialog.dart';
+import 'package:fynza/features/budget/presentation/widgets/budget_form_sheet.dart';
 import 'package:fynza/shared/models/category.dart';
 
 void main() {
@@ -32,12 +32,10 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                onPressed: () => showDialog<void>(
+                onPressed: () => BudgetFormSheet.show(
                   context: context,
-                  builder: (_) => BudgetFormDialog(
-                    availableCategories: categories,
-                    recentCategoryIds: const [4, 3, 2],
-                  ),
+                  availableCategories: categories,
+                  recentCategoryIds: const [4, 3, 2],
                 ),
                 child: const Text('Open budget'),
               ),
@@ -49,6 +47,10 @@ void main() {
     await tester.tap(find.text('Open budget'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final amountField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(amountField.decoration?.prefixText, endsWith(' '));
+    expect(amountField.decoration?.prefixIcon, isNull);
     expect(find.text('Dining'), findsOneWidget);
     expect(find.text('Bills'), findsNothing);
     expect(find.byIcon(Icons.check_circle_rounded), findsNothing);

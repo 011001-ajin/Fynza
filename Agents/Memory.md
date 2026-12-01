@@ -121,7 +121,8 @@ Architecture rules currently applied:
 - Located directly below Currency in Settings (`SettingsScreen`).
 - **Theme Mode:** Supports `System`, `Light`, and `Dark` (`AppThemeMode`) via `FluidSegmentedControl<AppThemeMode>`.
 - **Style & Colors (`AppThemeStyle`, `DynamicColorPlugin.kt`, `DynamicColorService`):**
-  - Defaults to `Honey Amber` (`#F6A63C` / `#FDF8F3` light / `#191715` dark) and offers 8 coordinated Material 3 preset palettes (`Honey Amber`, `Terracotta`, `Sage Green`, `Sea Glass`, `Denim Blue`, `Soft Lavender`, `Rose Quartz`, `Warm Cocoa`).
+  - Defaults to `Honey Amber` (`#F6A63C` / `#FDF8F3` light / warm-tinted dark surfaces) and offers 8 coordinated Material 3 preset palettes (`Honey Amber`, `Terracotta`, `Sage Green`, `Sea Glass`, `Denim Blue`, `Soft Lavender`, `Rose Quartz`, `Warm Cocoa`). Dark surfaces are tinted from the selected seed color for better hue visibility.
+  - Style & colors includes an independent **AMOLED dark** switch, persisted with appearance preferences and compatible with every palette. In dark mode it uses a pure-black background and subtly tinted, raised containers; light mode is unaffected.
   - Supports **Dynamic color** from the user's device wallpaper via native Android `MethodChannel("io.fynza.app/dynamic_color")`: reads `android.R.color.system_accent1_500` and `system_neutral1_10` / `system_neutral1_900` on Android 12+ (API 31+), falls back to `WallpaperManager.getWallpaperColors(FLAG_SYSTEM)` on Android 8.1–11 (API 27–30), preloads in `main.dart`, and refreshes on app resume in `MainScaffold`.
   - All palettes build harmonized light/dark schemes via `AppTheme.buildLightTheme` / `AppTheme.buildDarkTheme`.
 - **Font & Typography (`AppFontOption`, `AppFontWeightOption`, `CustomFontService`):**

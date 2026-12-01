@@ -277,6 +277,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _ThemeStyleCard(
               selectedStyle: appearance.themeStyle,
               dynamicPalette: dynamicPalette,
+              amoledDark: appearance.amoledDark,
               isExpanded: _isStyleExpanded,
               onToggleExpanded: () {
                 setState(() {
@@ -291,6 +292,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   (c) => c.copyWith(themeStyle: style),
                 );
               },
+              onAmoledDarkChanged: (enabled) {
+                appearanceNotifier.update(
+                  (current) => current.copyWith(amoledDark: enabled),
+                );
+              },
             ),
             _FontCustomizationCard(
               appearance: appearance,
@@ -302,12 +308,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 });
               },
               onSelectFontOption: (option) {
-                appearanceNotifier.update((c) => c.copyWith(fontOption: option));
+                appearanceNotifier.update(
+                  (c) => c.copyWith(fontOption: option),
+                );
               },
               onPickCustomFont: () async {
                 setState(() => _isPickingFont = true);
                 try {
-                  final info = await appearanceNotifier.pickAndApplyCustomFont();
+                  final info = await appearanceNotifier
+                      .pickAndApplyCustomFont();
                   if (!context.mounted || info == null) return;
                   ref
                       .read(appAlertProvider.notifier)
@@ -334,10 +343,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 if (!context.mounted) return;
                 ref
                     .read(appAlertProvider.notifier)
-                    .show('Custom font removed', tone: AppAlertTone.information);
+                    .show(
+                      'Custom font removed',
+                      tone: AppAlertTone.information,
+                    );
               },
               onWeightChanged: (weight) {
-                appearanceNotifier.update((c) => c.copyWith(fontWeight: weight));
+                appearanceNotifier.update(
+                  (c) => c.copyWith(fontWeight: weight),
+                );
               },
               onFontScaleChanged: (scale) {
                 appearanceNotifier.update((c) => c.copyWith(fontScale: scale));
@@ -1116,16 +1130,20 @@ class _ExpandableVisibilityCard extends StatelessWidget {
 class _ThemeStyleCard extends StatelessWidget {
   final AppThemeStyle selectedStyle;
   final DynamicColorPalette? dynamicPalette;
+  final bool amoledDark;
   final bool isExpanded;
   final VoidCallback onToggleExpanded;
   final ValueChanged<AppThemeStyle> onSelectStyle;
+  final ValueChanged<bool> onAmoledDarkChanged;
 
   const _ThemeStyleCard({
     required this.selectedStyle,
     required this.dynamicPalette,
+    required this.amoledDark,
     required this.isExpanded,
     required this.onToggleExpanded,
     required this.onSelectStyle,
+    required this.onAmoledDarkChanged,
   });
 
   @override
@@ -1257,6 +1275,20 @@ class _ThemeStyleCard extends StatelessWidget {
                                   ? AppThemeStyle.dynamic
                                   : AppThemeStyle.amber,
                             ),
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            secondary: Icon(
+                              Icons.dark_mode_outlined,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            title: const Text('AMOLED dark'),
+                            subtitle: const Text(
+                              'Use a black background in dark mode with any palette',
+                            ),
+                            value: amoledDark,
+                            onChanged: onAmoledDarkChanged,
                           ),
                           const SizedBox(height: 8),
                           Text(

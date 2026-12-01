@@ -17,6 +17,9 @@ class FadingScrollBoundary extends StatefulWidget {
 class _FadingScrollBoundaryState extends State<FadingScrollBoundary> {
   double _topFade = 0;
   double _bottomFade = 0;
+  double _pendingTopFade = 0;
+  double _pendingBottomFade = 0;
+  bool _fadeUpdateScheduled = false;
 
   bool _handleNotification(Notification notification) {
     final ScrollMetrics metrics;
@@ -31,9 +34,7 @@ class _FadingScrollBoundaryState extends State<FadingScrollBoundary> {
       return false;
     }
 
-    if (depth != 0 ||
-        metrics.axis != Axis.vertical ||
-        widget.fadeExtent <= 0) {
+    if (depth != 0 || metrics.axis != Axis.vertical || widget.fadeExtent <= 0) {
       return false;
     }
 
@@ -51,12 +52,30 @@ class _FadingScrollBoundaryState extends State<FadingScrollBoundary> {
 
     if ((topFade - _topFade).abs() > 0.01 ||
         (bottomFade - _bottomFade).abs() > 0.01) {
-      setState(() {
-        _topFade = topFade;
-        _bottomFade = bottomFade;
-      });
+      _scheduleFadeUpdate(topFade, bottomFade);
     }
     return false;
+  }
+
+  void _scheduleFadeUpdate(double topFade, double bottomFade) {
+    _pendingTopFade = topFade;
+    _pendingBottomFade = bottomFade;
+    if (_fadeUpdateScheduled) return;
+
+    _fadeUpdateScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fadeUpdateScheduled = false;
+      if (!mounted ||
+          ((_pendingTopFade - _topFade).abs() <= 0.01 &&
+              (_pendingBottomFade - _bottomFade).abs() <= 0.01)) {
+        return;
+      }
+
+      setState(() {
+        _topFade = _pendingTopFade;
+        _bottomFade = _pendingBottomFade;
+      });
+    });
   }
 
   @override

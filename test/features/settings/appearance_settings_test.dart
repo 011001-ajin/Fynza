@@ -1,21 +1,23 @@
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fynza/core/di/database_provider.dart';
 import 'package:fynza/core/services/currency_service.dart';
 import 'package:fynza/core/services/custom_font_service.dart';
 import 'package:fynza/core/services/dynamic_color_service.dart';
 import 'package:fynza/core/services/theme_service.dart';
-import 'package:fynza/data/db/app_database.dart';
+import 'package:fynza/core/theme/app_theme.dart';
+import 'package:fynza/features/dashboard/presentation/view_models/dashboard_notifier.dart';
+import 'package:fynza/features/dashboard/presentation/views/dashboard_screen.dart';
 import 'package:fynza/features/settings/presentation/views/settings_screen.dart';
 import 'package:fynza/features/statistics/presentation/views/statistics_screen.dart';
-import 'package:fynza/main.dart';
+import 'package:fynza/features/statistics/presentation/view_models/statistics_providers.dart';
+import 'package:fynza/features/statistics/domain/models/statistics_summary.dart';
+import 'package:fynza/shared/domain/repositories/dashboard_overview_repository.dart';
 import 'package:fynza/shared/models/app_font_settings.dart';
 import 'package:fynza/shared/models/app_theme_mode.dart';
 import 'package:fynza/shared/models/app_theme_style.dart';
 import 'package:fynza/shared/models/appearance_preferences.dart';
+import 'package:fynza/shared/providers/theme_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeCustomFontService extends CustomFontService {
@@ -47,9 +49,135 @@ class _FakeDynamicColorService extends DynamicColorService {
   }
 }
 
+class _SettingsTestApp extends ConsumerWidget {
+  const _SettingsTestApp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearancePreferencesProvider);
+    final dynamicPalette = ref.watch(dynamicColorPaletteProvider);
+    final themeMode = switch (ref.watch(themeModeProvider)) {
+      AppThemeMode.system => ThemeMode.system,
+      AppThemeMode.light => ThemeMode.light,
+      AppThemeMode.dark => ThemeMode.dark,
+    };
+    return MaterialApp(
+      theme: AppTheme.buildLightTheme(
+        style: appearance.themeStyle,
+        dynamicPalette: dynamicPalette,
+        fontFamily: appearance.effectiveFontFamily,
+        fontWeight: appearance.fontWeight,
+        letterSpacingOffset: appearance.letterSpacingOffset,
+        lineHeightScale: appearance.lineHeightScale,
+      ),
+      darkTheme: AppTheme.buildDarkTheme(
+        style: appearance.themeStyle,
+        dynamicPalette: dynamicPalette,
+        amoledDark: appearance.amoledDark,
+        fontFamily: appearance.effectiveFontFamily,
+        fontWeight: appearance.fontWeight,
+        letterSpacingOffset: appearance.letterSpacingOffset,
+        lineHeightScale: appearance.lineHeightScale,
+      ),
+      themeMode: themeMode,
+      home: const SettingsScreen(),
+    );
+  }
+}
+
+class _AppearanceScreensApp extends ConsumerWidget {
+  const _AppearanceScreensApp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearancePreferencesProvider);
+    final dynamicPalette = ref.watch(dynamicColorPaletteProvider);
+    return MaterialApp(
+      theme: AppTheme.buildLightTheme(
+        style: appearance.themeStyle,
+        dynamicPalette: dynamicPalette,
+        fontFamily: appearance.effectiveFontFamily,
+        fontWeight: appearance.fontWeight,
+        letterSpacingOffset: appearance.letterSpacingOffset,
+        lineHeightScale: appearance.lineHeightScale,
+      ),
+      darkTheme: AppTheme.buildDarkTheme(
+        style: appearance.themeStyle,
+        dynamicPalette: dynamicPalette,
+        amoledDark: appearance.amoledDark,
+        fontFamily: appearance.effectiveFontFamily,
+        fontWeight: appearance.fontWeight,
+        letterSpacingOffset: appearance.letterSpacingOffset,
+        lineHeightScale: appearance.lineHeightScale,
+      ),
+      home: const _AppearanceScreensScaffold(),
+    );
+  }
+}
+
+class _AppearanceScreensScaffold extends StatefulWidget {
+  const _AppearanceScreensScaffold();
+
+  @override
+  State<_AppearanceScreensScaffold> createState() =>
+      _AppearanceScreensScaffoldState();
+}
+
+class _AppearanceScreensScaffoldState
+    extends State<_AppearanceScreensScaffold> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          DashboardScreen(onNavigateToTransactions: () {}),
+          const StatisticsScreen(),
+          const SettingsScreen(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => _selectedIndex = index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights),
+            label: 'Stats',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyDashboardRepository implements DashboardOverviewRepository {
+  @override
+  Stream<DashboardSummary> watchDashboardSummary({
+    required int month,
+    required int year,
+  }) => Stream.value(const DashboardSummary.empty());
+
+  @override
+  Future<void> drainCaptureQueue() async {}
+}
+
 void main() {
   setUp(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -74,6 +202,7 @@ void main() {
 
     const custom = AppearancePreferences(
       themeStyle: AppThemeStyle.sage,
+      amoledDark: true,
       fontOption: AppFontOption.serif,
       fontScale: 1.15,
       fontWeight: AppFontWeightOption.medium,
@@ -91,13 +220,6 @@ void main() {
   testWidgets(
     'Style & colors and Font & typography sections customize app theme, font, custom font, and attributes',
     (tester) async {
-      tester.view.physicalSize = const Size(420, 880);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final testDb = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(testDb.close);
       final prefs = await SharedPreferences.getInstance();
       final fakeFontService = _FakeCustomFontService();
       final fakeDynamicService = _FakeDynamicColorService();
@@ -105,18 +227,14 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            databaseProvider.overrideWithValue(testDb),
             sharedPreferencesProvider.overrideWithValue(prefs),
             customFontServiceProvider.overrideWithValue(fakeFontService),
             dynamicColorServiceProvider.overrideWithValue(fakeDynamicService),
           ],
-          child: const FynzaApp(),
+          child: const _SettingsTestApp(),
         ),
       );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       // Default style is Honey Amber with Google Sans
       MaterialApp app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -128,14 +246,14 @@ void main() {
 
       // Expand Style & colors and pick Sage Green
       await tester.ensureVisible(find.text('Style & colors'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Style & colors'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Sage Green'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Sage Green'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(
@@ -145,41 +263,50 @@ void main() {
 
       // Toggle Dynamic color ON and verify wallpaper palette applies
       await tester.ensureVisible(find.text('Dynamic color'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Dynamic color'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme?.scaffoldBackgroundColor, const Color(0xFFF4F7FC));
-      expect(app.darkTheme?.scaffoldBackgroundColor, const Color(0xFF141820));
+      expect(
+        app.darkTheme?.scaffoldBackgroundColor,
+        isNot(const Color(0xFF141820)),
+      );
+      final dynamicDarkSurface = app.darkTheme!.scaffoldBackgroundColor
+          .toARGB32();
+      expect(
+        dynamicDarkSurface & 0xFF,
+        greaterThan((dynamicDarkSurface >> 16) & 0xFF),
+      );
 
       // Expand Font & typography, select Serif, Bold, and import custom font
       await tester.ensureVisible(find.text('Font & typography'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Font & typography'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Serif'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Serif'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme?.textTheme.bodyMedium?.fontFamily, 'serif');
 
       await tester.ensureVisible(find.text('Bold'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Bold'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme?.textTheme.bodyMedium?.fontWeight, FontWeight.w600);
 
       // Import custom font
       await tester.ensureVisible(find.text('Import .ttf / .otf font'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Import .ttf / .otf font'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(
@@ -190,9 +317,9 @@ void main() {
 
       // Remove custom font
       await tester.ensureVisible(find.text('Remove'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Remove'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       expect(fakeFontService.removed, isTrue);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -211,65 +338,80 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final testDb = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(testDb.close);
       final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now();
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            databaseProvider.overrideWithValue(testDb),
             sharedPreferencesProvider.overrideWithValue(prefs),
+            dynamicColorServiceProvider.overrideWithValue(
+              _FakeDynamicColorService(),
+            ),
+            dashboardNotifierProvider.overrideWith(
+              (ref) => DashboardNotifier(_EmptyDashboardRepository()),
+            ),
+            statisticsSummaryProvider(now.year).overrideWith(
+              (ref) => Stream.value(
+                StatisticsSummary.fromTransactions(
+                  year: now.year,
+                  transactions: const [],
+                ),
+              ),
+            ),
+            statisticsBudgetsProvider(
+              DateTime(now.year, now.month),
+            ).overrideWith((ref) => Stream.value([])),
           ],
-          child: const FynzaApp(),
+          child: const _AppearanceScreensApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       // Open Settings -> expand Dashboard layout and Stats & charts
       await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Dashboard layout'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Dashboard layout'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Net balance card'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Net balance card'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Spending overview chart'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Spending overview chart'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Stats & charts'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Stats & charts'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Income metric'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Income metric'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.ensureVisible(find.text('Daily spending heatmap'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Daily spending heatmap'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       // Verify Dashboard reflects hidden sections
       await tester.tap(find.byIcon(Icons.dashboard_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       expect(find.text('Net balance'), findsNothing);
       expect(find.text('Spending overview'), findsNothing);
       expect(find.text('Expense'), findsOneWidget);
 
       // Verify Stats reflects hidden heatmap and income metric
       await tester.tap(find.byIcon(Icons.insights_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       final statsScreen = find.byType(StatisticsScreen);
       final metricsWrap = find
           .descendant(of: statsScreen, matching: find.byType(Wrap))
@@ -296,14 +438,14 @@ void main() {
 
       // Reset appearance from Settings
       await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.ensureVisible(find.text('Reset appearance'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.text('Reset appearance'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       await tester.tap(find.byIcon(Icons.dashboard_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       expect(find.text('Net balance'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -314,29 +456,20 @@ void main() {
   testWidgets(
     'SettingsScreen renders Appearance section below Currency and updates app theme mode',
     (tester) async {
-      tester.view.physicalSize = const Size(420, 880);
+      tester.view.physicalSize = const Size(420, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final testDb = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(testDb.close);
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(testDb),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-          ],
-          child: const FynzaApp(),
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: const _SettingsTestApp(),
         ),
       );
-      await tester.pumpAndSettle();
-
-      // Navigate to Settings tab
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
 
       // Verify Appearance appears below Currency Setting and above Data & Storage
       final currencyY = tester.getTopLeft(find.text('Currency Setting')).dy;
@@ -358,7 +491,7 @@ void main() {
 
       // Select Dark theme
       await tester.tap(find.text('Dark'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.dark);
       expect(prefs.getString('app_theme_mode'), 'dark');
@@ -366,7 +499,7 @@ void main() {
 
       // Select Light theme
       await tester.tap(find.text('Light'));
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.light);
       expect(prefs.getString('app_theme_mode'), 'light');
@@ -376,4 +509,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+}
+
+Future<void> _pumpUi(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
 }

@@ -16,6 +16,7 @@ class AppearancePreferences {
 
   // Color style & typography
   final AppThemeStyle themeStyle;
+  final bool amoledDark;
   final AppFontOption fontOption;
   final double fontScale;
   final AppFontWeightOption fontWeight;
@@ -52,6 +53,7 @@ class AppearancePreferences {
 
   const AppearancePreferences({
     this.themeStyle = AppThemeStyle.amber,
+    this.amoledDark = false,
     this.fontOption = AppFontOption.googleSans,
     this.fontScale = 1.0,
     this.fontWeight = AppFontWeightOption.regular,
@@ -158,6 +160,7 @@ class AppearancePreferences {
 
   AppearancePreferences copyWith({
     AppThemeStyle? themeStyle,
+    bool? amoledDark,
     AppFontOption? fontOption,
     double? fontScale,
     AppFontWeightOption? fontWeight,
@@ -189,6 +192,7 @@ class AppearancePreferences {
   }) {
     return AppearancePreferences(
       themeStyle: themeStyle ?? this.themeStyle,
+      amoledDark: amoledDark ?? this.amoledDark,
       fontOption: fontOption ?? this.fontOption,
       fontScale: (fontScale ?? this.fontScale)
           .clamp(minFontScale, maxFontScale)
@@ -242,6 +246,7 @@ class AppearancePreferences {
 
   Map<String, dynamic> toJson() => {
     'themeStyle': themeStyle.name,
+    'amoledDark': amoledDark,
     'fontOption': fontOption.name,
     'fontScale': fontScale,
     'fontWeight': fontWeight.name,
@@ -285,6 +290,7 @@ class AppearancePreferences {
 
     return AppearancePreferences(
       themeStyle: AppThemeStyle.fromName(json['themeStyle'] as String?),
+      amoledDark: json['amoledDark'] as bool? ?? false,
       fontOption: AppFontOption.fromName(json['fontOption'] as String?),
       fontScale: readDouble('fontScale', 1.0, minFontScale, maxFontScale),
       fontWeight: AppFontWeightOption.fromName(json['fontWeight'] as String?),
@@ -348,6 +354,7 @@ class AppearancePreferences {
       identical(this, other) ||
       other is AppearancePreferences &&
           themeStyle == other.themeStyle &&
+          amoledDark == other.amoledDark &&
           fontOption == other.fontOption &&
           fontScale == other.fontScale &&
           fontWeight == other.fontWeight &&
@@ -380,6 +387,7 @@ class AppearancePreferences {
   @override
   int get hashCode => Object.hashAll([
     themeStyle,
+    amoledDark,
     fontOption,
     fontScale,
     fontWeight,

@@ -81,6 +81,7 @@ class AppTheme {
       brightness: Brightness.light,
       style: style,
       dynamicPalette: dynamicPalette,
+      amoledDark: false,
       fontFamily: fontFamily,
       fontWeight: fontWeight,
       letterSpacingOffset: letterSpacingOffset,
@@ -91,6 +92,7 @@ class AppTheme {
   static ThemeData buildDarkTheme({
     AppThemeStyle style = AppThemeStyle.amber,
     DynamicColorPalette? dynamicPalette,
+    bool amoledDark = false,
     String? fontFamily = fontFamily,
     AppFontWeightOption fontWeight = AppFontWeightOption.regular,
     double letterSpacingOffset = 0.0,
@@ -100,6 +102,7 @@ class AppTheme {
       brightness: Brightness.dark,
       style: style,
       dynamicPalette: dynamicPalette,
+      amoledDark: amoledDark,
       fontFamily: fontFamily,
       fontWeight: fontWeight,
       letterSpacingOffset: letterSpacingOffset,
@@ -111,14 +114,14 @@ class AppTheme {
     required Brightness brightness,
     required AppThemeStyle style,
     required DynamicColorPalette? dynamicPalette,
+    required bool amoledDark,
     required String? fontFamily,
     required AppFontWeightOption fontWeight,
     required double letterSpacingOffset,
     required double lineHeightScale,
   }) {
     final isDark = brightness == Brightness.dark;
-    final useDynamic =
-        style == AppThemeStyle.dynamic && dynamicPalette != null;
+    final useDynamic = style == AppThemeStyle.dynamic && dynamicPalette != null;
     final seedColor = Color(
       useDynamic ? dynamicPalette.seedColorValue : style.seedColorValue,
     );
@@ -126,7 +129,9 @@ class AppTheme {
       seedColor: seedColor,
       brightness: brightness,
     );
-    final surfaceColor = useDynamic
+    final baseSurfaceColor = isDark && amoledDark
+        ? const Color(0xFF000000)
+        : useDynamic
         ? Color(
             (isDark
                     ? dynamicPalette.darkSurfaceValue
@@ -134,7 +139,44 @@ class AppTheme {
                 seededScheme.surface.toARGB32(),
           )
         : Color(isDark ? style.darkSurfaceValue : style.lightScaffoldValue);
-    final colorScheme = seededScheme.copyWith(surface: surfaceColor);
+    final surfaceColor = isDark && !amoledDark
+        ? _tintDarkSurface(baseSurfaceColor, seedColor, 0.10)
+        : baseSurfaceColor;
+    final colorScheme = isDark
+        ? seededScheme.copyWith(
+            surface: surfaceColor,
+            surfaceContainerLowest: _darkContainerColor(
+              isAmoled: amoledDark,
+              generatedColor: seededScheme.surfaceContainerLowest,
+              seedColor: seedColor,
+              tintAmount: 0.08,
+            ),
+            surfaceContainerLow: _darkContainerColor(
+              isAmoled: amoledDark,
+              generatedColor: seededScheme.surfaceContainerLow,
+              seedColor: seedColor,
+              tintAmount: 0.14,
+            ),
+            surfaceContainer: _darkContainerColor(
+              isAmoled: amoledDark,
+              generatedColor: seededScheme.surfaceContainer,
+              seedColor: seedColor,
+              tintAmount: 0.18,
+            ),
+            surfaceContainerHigh: _darkContainerColor(
+              isAmoled: amoledDark,
+              generatedColor: seededScheme.surfaceContainerHigh,
+              seedColor: seedColor,
+              tintAmount: 0.22,
+            ),
+            surfaceContainerHighest: _darkContainerColor(
+              isAmoled: amoledDark,
+              generatedColor: seededScheme.surfaceContainerHighest,
+              seedColor: seedColor,
+              tintAmount: 0.26,
+            ),
+          )
+        : seededScheme.copyWith(surface: surfaceColor);
 
     final baseTextTheme = isDark
         ? ThemeData.dark().textTheme
@@ -235,6 +277,20 @@ class AppTheme {
     );
   }
 
+  static Color _tintDarkSurface(Color surface, Color seed, double amount) {
+    return Color.alphaBlend(seed.withValues(alpha: amount), surface);
+  }
+
+  static Color _darkContainerColor({
+    required bool isAmoled,
+    required Color generatedColor,
+    required Color seedColor,
+    required double tintAmount,
+  }) {
+    final baseColor = isAmoled ? const Color(0xFF000000) : generatedColor;
+    return _tintDarkSurface(baseColor, seedColor, tintAmount);
+  }
+
   /// Applies the selected font family and typography attributes cleanly.
   static TextTheme buildTextTheme(
     TextTheme base, {
@@ -243,7 +299,9 @@ class AppTheme {
     double letterSpacingOffset = 0.0,
     double lineHeightScale = 1.0,
   }) {
-    final themed = fontFamily == null ? base : base.apply(fontFamily: fontFamily);
+    final themed = fontFamily == null
+        ? base
+        : base.apply(fontFamily: fontFamily);
 
     final headingWeight = switch (fontWeight) {
       AppFontWeightOption.light => FontWeight.w400,

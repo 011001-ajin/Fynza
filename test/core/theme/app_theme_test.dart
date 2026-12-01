@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fynza/core/theme/app_theme.dart';
+import 'package:fynza/shared/models/app_theme_style.dart';
 
 void main() {
   test('light and dark themes use Google Sans', () {
@@ -14,5 +15,57 @@ void main() {
       expect(theme.appBarTheme.scrolledUnderElevation, 0);
       expect(theme.appBarTheme.surfaceTintColor, Colors.transparent);
     }
+  });
+
+  test('dark surfaces retain a visible tint from the selected palette', () {
+    const palette = DynamicColorPalette(
+      seedColorValue: 0xFF8E61C9,
+      lightSurfaceValue: 0xFFF9F7FC,
+      darkSurfaceValue: 0xFF141414,
+    );
+    final theme = AppTheme.buildDarkTheme(
+      style: AppThemeStyle.dynamic,
+      dynamicPalette: palette,
+    );
+    final surface = theme.colorScheme.surface.toARGB32();
+    final cardSurface = theme.colorScheme.surfaceContainerLow.toARGB32();
+    final surfaceGreen = (surface >> 8) & 0xFF;
+    final surfaceBlue = surface & 0xFF;
+    final cardGreen = (cardSurface >> 8) & 0xFF;
+    final cardBlue = cardSurface & 0xFF;
+
+    expect(surfaceBlue, greaterThan(surfaceGreen));
+    expect(cardBlue, greaterThan(cardGreen));
+    expect(cardSurface, isNot(surface));
+    expect(theme.cardTheme.color?.toARGB32(), cardSurface);
+  });
+
+  test('AMOLED dark uses black background across every palette', () {
+    for (final style in AppThemeStyle.presetStyles) {
+      final theme = AppTheme.buildDarkTheme(style: style, amoledDark: true);
+
+      expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
+      expect(
+        theme.colorScheme.surfaceContainerLow,
+        isNot(const Color(0xFF000000)),
+      );
+      expect(theme.cardTheme.color, theme.colorScheme.surfaceContainerLow);
+    }
+
+    const palette = DynamicColorPalette(
+      seedColorValue: 0xFF8E61C9,
+      darkSurfaceValue: 0xFF141414,
+    );
+    final dynamicTheme = AppTheme.buildDarkTheme(
+      style: AppThemeStyle.dynamic,
+      dynamicPalette: palette,
+      amoledDark: true,
+    );
+
+    expect(dynamicTheme.scaffoldBackgroundColor, const Color(0xFF000000));
+    expect(
+      dynamicTheme.colorScheme.surfaceContainerLow,
+      isNot(const Color(0xFF000000)),
+    );
   });
 }

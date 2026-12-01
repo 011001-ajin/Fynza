@@ -49,7 +49,8 @@ void main() async {
 
   DynamicColorPalette? initialDynamicPalette;
   try {
-    initialDynamicPalette = await DynamicColorService().getDynamicColorPalette();
+    initialDynamicPalette = await DynamicColorService()
+        .getDynamicColorPalette();
   } catch (e) {
     debugPrint('Dynamic color load failed: ${e.runtimeType}');
   }
@@ -106,6 +107,7 @@ class FynzaApp extends ConsumerWidget {
     final darkTheme = AppTheme.buildDarkTheme(
       style: appearance.themeStyle,
       dynamicPalette: dynamicPalette,
+      amoledDark: appearance.amoledDark,
       fontFamily: appearance.effectiveFontFamily,
       fontWeight: appearance.fontWeight,
       letterSpacingOffset: appearance.letterSpacingOffset,

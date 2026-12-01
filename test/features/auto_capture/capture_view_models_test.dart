@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fynza/core/constants/capture_constants.dart';
 import 'package:fynza/features/auto_capture/domain/models/capture_item.dart';
 import 'package:fynza/features/auto_capture/domain/models/capture_status.dart';
 import 'package:fynza/features/auto_capture/domain/models/raw_notification.dart';
@@ -160,9 +161,36 @@ void main() {
       expect(viewModel.state.mode, CaptureMode.addAutomatically);
       expect(viewModel.state.ignoredSenders, isEmpty);
       expect(controls.permissionSettingsOpened, isTrue);
+      expect(controls.drainCalls, 1);
       expect(captures.deletedAll, isTrue);
       expect(viewModel.state.isLoading, isFalse);
       viewModel.dispose();
     },
   );
+
+  test('capture inbox toggles master switch and drains', () async {
+    final captures = FakeCaptureRepository();
+    final controls = FakeCaptureControlRepository();
+    final viewModel = CaptureInboxViewModel(captures, controls);
+
+    await Future<void>.delayed(Duration.zero);
+    expect(viewModel.state.isMasterEnabled, isFalse);
+    expect(controls.drainCalls, 1);
+
+    await viewModel.setMasterEnabled(true);
+    expect(viewModel.state.isMasterEnabled, isTrue);
+    expect(controls.drainCalls, 2);
+    viewModel.dispose();
+  });
+
+  test('CaptureConstants matches mixed-case payment packages', () {
+    expect(
+      CaptureConstants.isSupportedPackage('com.enStage.wibmo.hdfc'),
+      isTrue,
+    );
+    expect(
+      CaptureConstants.isSupportedPackage('com.sbi.SBIFreedomPlus'),
+      isTrue,
+    );
+  });
 }

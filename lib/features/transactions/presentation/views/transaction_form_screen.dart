@@ -5,7 +5,6 @@ import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/providers/currency_provider.dart';
-import '../../../../core/theme/spring_curves.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/models/transaction_type.dart';
@@ -421,7 +420,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                             icon: AnimatedRotation(
                               turns: _isCategoryListExpanded ? 0.5 : 0,
                               duration: const Duration(milliseconds: 220),
-                              curve: SpringCurves.criticallyDamped,
+                              curve: Curves.easeOutCubic,
                               child: const Icon(Icons.expand_more_rounded),
                             ),
                             label: Text(
@@ -435,12 +434,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       ClipRect(
                         child: AnimatedSize(
                           duration: const Duration(milliseconds: 260),
-                          curve: SpringCurves.criticallyDamped,
+                          curve: Curves.easeOutCubic,
                           alignment: Alignment.topCenter,
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 180),
                             reverseDuration: const Duration(milliseconds: 140),
-                            switchInCurve: SpringCurves.criticallyDamped,
+                            switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeIn,
                             transitionBuilder: (child, animation) =>
                                 FadeTransition(
@@ -494,8 +493,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                         duration: const Duration(
                                           milliseconds: 180,
                                         ),
-                                        switchInCurve:
-                                            SpringCurves.criticallyDamped,
+                                        switchInCurve: Curves.easeOutCubic,
                                         switchOutCurve: Curves.easeIn,
                                         transitionBuilder: (child, animation) =>
                                             FadeTransition(

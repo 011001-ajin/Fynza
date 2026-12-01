@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/models/app_font_settings.dart';
+import '../../shared/models/app_theme_style.dart';
+
 /// Central Material 3 theme for Fynza.
 class AppTheme {
   AppTheme._();
@@ -62,108 +65,86 @@ class AppTheme {
     Color(0xFF7FDCB8), // Soft Seafoam (Others)
   ];
 
-  static ThemeData get lightTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryAmber,
+  static ThemeData get lightTheme => buildLightTheme();
+
+  static ThemeData get darkTheme => buildDarkTheme();
+
+  static ThemeData buildLightTheme({
+    AppThemeStyle style = AppThemeStyle.amber,
+    DynamicColorPalette? dynamicPalette,
+    String? fontFamily = fontFamily,
+    AppFontWeightOption fontWeight = AppFontWeightOption.regular,
+    double letterSpacingOffset = 0.0,
+    double lineHeightScale = 1.0,
+  }) {
+    return _buildTheme(
       brightness: Brightness.light,
-    ).copyWith(surface: scaffoldCream);
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
+      style: style,
+      dynamicPalette: dynamicPalette,
       fontFamily: fontFamily,
-      scaffoldBackgroundColor: scaffoldCream,
-      appBarTheme: AppBarTheme(
-        centerTitle: false,
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: colorScheme.primaryContainer,
-        foregroundColor: colorScheme.onPrimaryContainer,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        elevation: 0,
-        backgroundColor: colorScheme.surface,
-        indicatorColor: colorScheme.secondaryContainer,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: const StadiumBorder(),
-          minimumSize: const Size(48, 48),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: const StadiumBorder(),
-          minimumSize: const Size(48, 48),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.outline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        showDragHandle: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-      ),
-      textTheme: _buildGoogleSansTextTheme(ThemeData.light().textTheme),
+      fontWeight: fontWeight,
+      letterSpacingOffset: letterSpacingOffset,
+      lineHeightScale: lineHeightScale,
     );
   }
 
-  static ThemeData get darkTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryAmber,
+  static ThemeData buildDarkTheme({
+    AppThemeStyle style = AppThemeStyle.amber,
+    DynamicColorPalette? dynamicPalette,
+    String? fontFamily = fontFamily,
+    AppFontWeightOption fontWeight = AppFontWeightOption.regular,
+    double letterSpacingOffset = 0.0,
+    double lineHeightScale = 1.0,
+  }) {
+    return _buildTheme(
       brightness: Brightness.dark,
-    ).copyWith(surface: const Color(0xFF191715));
+      style: style,
+      dynamicPalette: dynamicPalette,
+      fontFamily: fontFamily,
+      fontWeight: fontWeight,
+      letterSpacingOffset: letterSpacingOffset,
+      lineHeightScale: lineHeightScale,
+    );
+  }
+
+  static ThemeData _buildTheme({
+    required Brightness brightness,
+    required AppThemeStyle style,
+    required DynamicColorPalette? dynamicPalette,
+    required String? fontFamily,
+    required AppFontWeightOption fontWeight,
+    required double letterSpacingOffset,
+    required double lineHeightScale,
+  }) {
+    final isDark = brightness == Brightness.dark;
+    final useDynamic =
+        style == AppThemeStyle.dynamic && dynamicPalette != null;
+    final seedColor = Color(
+      useDynamic ? dynamicPalette.seedColorValue : style.seedColorValue,
+    );
+    final seededScheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: brightness,
+    );
+    final surfaceColor = useDynamic
+        ? Color(
+            (isDark
+                    ? dynamicPalette.darkSurfaceValue
+                    : dynamicPalette.lightSurfaceValue) ??
+                seededScheme.surface.toARGB32(),
+          )
+        : Color(isDark ? style.darkSurfaceValue : style.lightScaffoldValue);
+    final colorScheme = seededScheme.copyWith(surface: surfaceColor);
+
+    final baseTextTheme = isDark
+        ? ThemeData.dark().textTheme
+        : ThemeData.light().textTheme;
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: fontFamily,
-      scaffoldBackgroundColor: colorScheme.surface,
+      scaffoldBackgroundColor: surfaceColor,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         backgroundColor: colorScheme.surface,
@@ -206,22 +187,26 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerHigh,
+        fillColor: isDark
+            ? colorScheme.surfaceContainerHigh
+            : colorScheme.surfaceContainerHighest,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colorScheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.outline),
+          borderSide: BorderSide(
+            color: isDark ? colorScheme.outline : colorScheme.outlineVariant,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(
+        contentPadding: EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 14,
+          vertical: isDark ? 14 : 16,
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -240,44 +225,85 @@ class AppTheme {
           ),
         ),
       ),
-      textTheme: _buildGoogleSansTextTheme(ThemeData.dark().textTheme),
+      textTheme: buildTextTheme(
+        baseTextTheme,
+        fontFamily: fontFamily,
+        fontWeight: fontWeight,
+        letterSpacingOffset: letterSpacingOffset,
+        lineHeightScale: lineHeightScale,
+      ),
     );
   }
 
-  /// Applies the bundled Google Sans family with readable text leading.
-  static TextTheme _buildGoogleSansTextTheme(TextTheme base) {
-    final googleSans = base.apply(fontFamily: fontFamily);
+  /// Applies the selected font family and typography attributes cleanly.
+  static TextTheme buildTextTheme(
+    TextTheme base, {
+    String? fontFamily = fontFamily,
+    AppFontWeightOption fontWeight = AppFontWeightOption.regular,
+    double letterSpacingOffset = 0.0,
+    double lineHeightScale = 1.0,
+  }) {
+    final themed = fontFamily == null ? base : base.apply(fontFamily: fontFamily);
 
-    return googleSans.copyWith(
-      displayLarge: googleSans.displayLarge?.copyWith(
-        fontWeight: FontWeight.w500,
+    final headingWeight = switch (fontWeight) {
+      AppFontWeightOption.light => FontWeight.w400,
+      AppFontWeightOption.regular => FontWeight.w500,
+      AppFontWeightOption.medium => FontWeight.w600,
+      AppFontWeightOption.bold => FontWeight.w700,
+    };
+
+    final bodyWeight = switch (fontWeight) {
+      AppFontWeightOption.light => FontWeight.w300,
+      AppFontWeightOption.regular => null,
+      AppFontWeightOption.medium => FontWeight.w500,
+      AppFontWeightOption.bold => FontWeight.w600,
+    };
+
+    TextStyle? adjustStyle(
+      TextStyle? style, {
+      FontWeight? weight,
+      double? baseHeight,
+    }) {
+      if (style == null) return null;
+      final effectiveHeight = baseHeight != null
+          ? baseHeight * lineHeightScale
+          : ((lineHeightScale - 1.0).abs() > 0.001
+                ? (style.height ?? 1.3) * lineHeightScale
+                : style.height);
+      final effectiveLetterSpacing = letterSpacingOffset.abs() > 0.001
+          ? (style.letterSpacing ?? 0.0) + letterSpacingOffset
+          : style.letterSpacing;
+      return style.copyWith(
+        fontWeight: weight ?? style.fontWeight,
+        height: effectiveHeight,
+        letterSpacing: effectiveLetterSpacing,
+      );
+    }
+
+    return themed.copyWith(
+      displayLarge: adjustStyle(themed.displayLarge, weight: headingWeight),
+      displayMedium: adjustStyle(themed.displayMedium, weight: headingWeight),
+      displaySmall: adjustStyle(themed.displaySmall, weight: headingWeight),
+      headlineLarge: adjustStyle(themed.headlineLarge, weight: headingWeight),
+      headlineMedium: adjustStyle(themed.headlineMedium, weight: headingWeight),
+      headlineSmall: adjustStyle(themed.headlineSmall, weight: headingWeight),
+      titleLarge: adjustStyle(themed.titleLarge, weight: headingWeight),
+      titleMedium: adjustStyle(themed.titleMedium, weight: headingWeight),
+      titleSmall: adjustStyle(themed.titleSmall, weight: headingWeight),
+      bodyLarge: adjustStyle(
+        themed.bodyLarge,
+        weight: bodyWeight,
+        baseHeight: 1.5,
       ),
-      displayMedium: googleSans.displayMedium?.copyWith(
-        fontWeight: FontWeight.w500,
+      bodyMedium: adjustStyle(
+        themed.bodyMedium,
+        weight: bodyWeight,
+        baseHeight: 1.45,
       ),
-      displaySmall: googleSans.displaySmall?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      headlineLarge: googleSans.headlineLarge?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      headlineMedium: googleSans.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      headlineSmall: googleSans.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      titleLarge: googleSans.titleLarge?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      titleMedium: googleSans.titleMedium?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      titleSmall: googleSans.titleSmall?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      bodyLarge: googleSans.bodyLarge?.copyWith(height: 1.5),
-      bodyMedium: googleSans.bodyMedium?.copyWith(height: 1.45),
+      bodySmall: adjustStyle(themed.bodySmall, weight: bodyWeight),
+      labelLarge: adjustStyle(themed.labelLarge, weight: bodyWeight),
+      labelMedium: adjustStyle(themed.labelMedium, weight: bodyWeight),
+      labelSmall: adjustStyle(themed.labelSmall, weight: bodyWeight),
     );
   }
 }

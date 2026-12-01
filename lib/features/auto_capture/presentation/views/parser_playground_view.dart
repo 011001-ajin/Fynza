@@ -5,6 +5,7 @@ import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 import '../../../../shared/providers/currency_provider.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/providers/app_alert_provider.dart';
+import '../../../../shared/providers/auto_capture_enabled_provider.dart';
 import '../../domain/models/parsed_transaction.dart';
 import '../../domain/parsing/sms_transaction_parser.dart';
 import '../view_models/capture_inbox_view_model.dart';
@@ -44,13 +45,37 @@ class _ParserPlaygroundViewState extends ConsumerState<ParserPlaygroundView> {
     final text = _controller.text.trim();
     if (text.isEmpty || _result is! ParsedTransaction) return;
 
-    setState(() => _isAdding = true);
-    await ref
-        .read(captureInboxViewModelProvider.notifier)
-        .ingestManualMessage(text);
+    final isEnabled = ref.read(autoCaptureEnabledProvider);
+    if (!isEnabled) {
+      final shouldEnable = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Auto-Capture is Turned Off'),
+          content: const Text(
+            'Enable Auto-Capture and add this transaction to your review inbox?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Enable & Add'),
+            ),
+          ],
+        ),
+      );
+      if (shouldEnable != true || !mounted) return;
+      await ref.read(autoCaptureEnabledProvider.notifier).setEnabled(true);
+    }
 
-    if (mounted) {
-      setState(() => _isAdding = false);
+    setState(() => _isAdding = true);
+    try {
+      await ref
+          .read(captureInboxViewModelProvider.notifier)
+          .ingestManualMessage(text);
+      if (!mounted) return;
       ref
           .read(appAlertProvider.notifier)
           .show(
@@ -58,6 +83,18 @@ class _ParserPlaygroundViewState extends ConsumerState<ParserPlaygroundView> {
             tone: AppAlertTone.success,
           );
       Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      ref
+          .read(appAlertProvider.notifier)
+          .show(
+            'Failed to add transaction to capture inbox',
+            tone: AppAlertTone.error,
+          );
+    } finally {
+      if (mounted) {
+        setState(() => _isAdding = false);
+      }
     }
   }
 
@@ -253,9 +290,14 @@ class _ParserPlaygroundViewState extends ConsumerState<ParserPlaygroundView> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
-          Text(
-            value,
-            style: TextStyle(fontWeight: FontWeight.w600, color: valueColor),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w600, color: valueColor),
+            ),
           ),
         ],
       ),

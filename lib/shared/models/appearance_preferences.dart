@@ -1,0 +1,411 @@
+import 'dart:convert';
+
+import 'app_font_settings.dart';
+import 'app_theme_style.dart';
+
+/// Persisted visibility, color style, and typography settings for Fynza.
+class AppearancePreferences {
+  static const int dashboardOptionCount = 8;
+  static const int statsOptionCount = 11;
+  static const double minFontScale = 0.85;
+  static const double maxFontScale = 1.30;
+  static const double minLetterSpacingOffset = -0.5;
+  static const double maxLetterSpacingOffset = 1.0;
+  static const double minLineHeightScale = 0.85;
+  static const double maxLineHeightScale = 1.40;
+
+  // Color style & typography
+  final AppThemeStyle themeStyle;
+  final AppFontOption fontOption;
+  final double fontScale;
+  final AppFontWeightOption fontWeight;
+  final double letterSpacingOffset;
+  final double lineHeightScale;
+  final String? customFontPath;
+  final String? customFontName;
+  final String? customFontFamily;
+
+  // Dashboard sections
+  final bool showDashboardHeader;
+  final bool showDashboardNetBalance;
+  final bool showDashboardExpense;
+  final bool showDashboardIncome;
+  final bool showDashboardSpendingChart;
+  final bool showDashboardBudgets;
+  final bool showDashboardCategories;
+  final bool showDashboardRecentTransactions;
+
+  // Stats metric cards
+  final bool showStatsIncome;
+  final bool showStatsExpense;
+  final bool showStatsNet;
+  final bool showStatsTransactionCount;
+
+  // Stats charts & graphs
+  final bool showStatsHeatmap;
+  final bool showStatsCashFlowChart;
+  final bool showStatsTrendChart;
+  final bool showStatsCategoryChart;
+  final bool showStatsRadarChart;
+  final bool showStatsScatterChart;
+  final bool showStatsBudgetChart;
+
+  const AppearancePreferences({
+    this.themeStyle = AppThemeStyle.amber,
+    this.fontOption = AppFontOption.googleSans,
+    this.fontScale = 1.0,
+    this.fontWeight = AppFontWeightOption.regular,
+    this.letterSpacingOffset = 0.0,
+    this.lineHeightScale = 1.0,
+    this.customFontPath,
+    this.customFontName,
+    this.customFontFamily,
+    this.showDashboardHeader = true,
+    this.showDashboardNetBalance = true,
+    this.showDashboardExpense = true,
+    this.showDashboardIncome = true,
+    this.showDashboardSpendingChart = true,
+    this.showDashboardBudgets = true,
+    this.showDashboardCategories = true,
+    this.showDashboardRecentTransactions = true,
+    this.showStatsIncome = true,
+    this.showStatsExpense = true,
+    this.showStatsNet = true,
+    this.showStatsTransactionCount = true,
+    this.showStatsHeatmap = true,
+    this.showStatsCashFlowChart = true,
+    this.showStatsTrendChart = true,
+    this.showStatsCategoryChart = true,
+    this.showStatsRadarChart = true,
+    this.showStatsScatterChart = true,
+    this.showStatsBudgetChart = true,
+  });
+
+  bool get hasCustomFont =>
+      customFontPath != null &&
+      customFontPath!.isNotEmpty &&
+      customFontFamily != null &&
+      customFontFamily!.isNotEmpty;
+
+  String get activeFontDisplayName {
+    if (fontOption == AppFontOption.custom && hasCustomFont) {
+      return customFontName ?? 'Custom Font';
+    }
+    if (fontOption == AppFontOption.custom && !hasCustomFont) {
+      return AppFontOption.googleSans.label;
+    }
+    return fontOption.label;
+  }
+
+  String? get effectiveFontFamily {
+    return switch (fontOption) {
+      AppFontOption.googleSans => AppFontOption.googleSans.fontFamily,
+      AppFontOption.systemDefault => null,
+      AppFontOption.serif => AppFontOption.serif.fontFamily,
+      AppFontOption.monospace => AppFontOption.monospace.fontFamily,
+      AppFontOption.custom =>
+        hasCustomFont ? customFontFamily : AppFontOption.googleSans.fontFamily,
+    };
+  }
+
+  bool get hasDefaultTypography =>
+      fontOption == AppFontOption.googleSans &&
+      (fontScale - 1.0).abs() < 0.001 &&
+      fontWeight == AppFontWeightOption.regular &&
+      letterSpacingOffset.abs() < 0.001 &&
+      (lineHeightScale - 1.0).abs() < 0.001;
+
+  int get dashboardVisibleCount => [
+    showDashboardHeader,
+    showDashboardNetBalance,
+    showDashboardExpense,
+    showDashboardIncome,
+    showDashboardSpendingChart,
+    showDashboardBudgets,
+    showDashboardCategories,
+    showDashboardRecentTransactions,
+  ].where((v) => v).length;
+
+  int get statsVisibleCount => [
+    showStatsIncome,
+    showStatsExpense,
+    showStatsNet,
+    showStatsTransactionCount,
+    showStatsHeatmap,
+    showStatsCashFlowChart,
+    showStatsTrendChart,
+    showStatsCategoryChart,
+    showStatsRadarChart,
+    showStatsScatterChart,
+    showStatsBudgetChart,
+  ].where((v) => v).length;
+
+  bool get hasAnyDashboardSection => dashboardVisibleCount > 0;
+
+  bool get hasAnyDashboardSummaryCard =>
+      showDashboardNetBalance || showDashboardExpense || showDashboardIncome;
+
+  bool get hasAnyDashboardQuickAccess =>
+      showDashboardBudgets || showDashboardCategories;
+
+  bool get hasAnyStatsMetric =>
+      showStatsIncome ||
+      showStatsExpense ||
+      showStatsNet ||
+      showStatsTransactionCount;
+
+  bool get hasAnyStatsSection => statsVisibleCount > 0;
+
+  AppearancePreferences copyWith({
+    AppThemeStyle? themeStyle,
+    AppFontOption? fontOption,
+    double? fontScale,
+    AppFontWeightOption? fontWeight,
+    double? letterSpacingOffset,
+    double? lineHeightScale,
+    String? customFontPath,
+    String? customFontName,
+    String? customFontFamily,
+    bool clearCustomFont = false,
+    bool? showDashboardHeader,
+    bool? showDashboardNetBalance,
+    bool? showDashboardExpense,
+    bool? showDashboardIncome,
+    bool? showDashboardSpendingChart,
+    bool? showDashboardBudgets,
+    bool? showDashboardCategories,
+    bool? showDashboardRecentTransactions,
+    bool? showStatsIncome,
+    bool? showStatsExpense,
+    bool? showStatsNet,
+    bool? showStatsTransactionCount,
+    bool? showStatsHeatmap,
+    bool? showStatsCashFlowChart,
+    bool? showStatsTrendChart,
+    bool? showStatsCategoryChart,
+    bool? showStatsRadarChart,
+    bool? showStatsScatterChart,
+    bool? showStatsBudgetChart,
+  }) {
+    return AppearancePreferences(
+      themeStyle: themeStyle ?? this.themeStyle,
+      fontOption: fontOption ?? this.fontOption,
+      fontScale: (fontScale ?? this.fontScale)
+          .clamp(minFontScale, maxFontScale)
+          .toDouble(),
+      fontWeight: fontWeight ?? this.fontWeight,
+      letterSpacingOffset: (letterSpacingOffset ?? this.letterSpacingOffset)
+          .clamp(minLetterSpacingOffset, maxLetterSpacingOffset)
+          .toDouble(),
+      lineHeightScale: (lineHeightScale ?? this.lineHeightScale)
+          .clamp(minLineHeightScale, maxLineHeightScale)
+          .toDouble(),
+      customFontPath: clearCustomFont
+          ? null
+          : (customFontPath ?? this.customFontPath),
+      customFontName: clearCustomFont
+          ? null
+          : (customFontName ?? this.customFontName),
+      customFontFamily: clearCustomFont
+          ? null
+          : (customFontFamily ?? this.customFontFamily),
+      showDashboardHeader: showDashboardHeader ?? this.showDashboardHeader,
+      showDashboardNetBalance:
+          showDashboardNetBalance ?? this.showDashboardNetBalance,
+      showDashboardExpense: showDashboardExpense ?? this.showDashboardExpense,
+      showDashboardIncome: showDashboardIncome ?? this.showDashboardIncome,
+      showDashboardSpendingChart:
+          showDashboardSpendingChart ?? this.showDashboardSpendingChart,
+      showDashboardBudgets: showDashboardBudgets ?? this.showDashboardBudgets,
+      showDashboardCategories:
+          showDashboardCategories ?? this.showDashboardCategories,
+      showDashboardRecentTransactions:
+          showDashboardRecentTransactions ??
+          this.showDashboardRecentTransactions,
+      showStatsIncome: showStatsIncome ?? this.showStatsIncome,
+      showStatsExpense: showStatsExpense ?? this.showStatsExpense,
+      showStatsNet: showStatsNet ?? this.showStatsNet,
+      showStatsTransactionCount:
+          showStatsTransactionCount ?? this.showStatsTransactionCount,
+      showStatsHeatmap: showStatsHeatmap ?? this.showStatsHeatmap,
+      showStatsCashFlowChart:
+          showStatsCashFlowChart ?? this.showStatsCashFlowChart,
+      showStatsTrendChart: showStatsTrendChart ?? this.showStatsTrendChart,
+      showStatsCategoryChart:
+          showStatsCategoryChart ?? this.showStatsCategoryChart,
+      showStatsRadarChart: showStatsRadarChart ?? this.showStatsRadarChart,
+      showStatsScatterChart:
+          showStatsScatterChart ?? this.showStatsScatterChart,
+      showStatsBudgetChart: showStatsBudgetChart ?? this.showStatsBudgetChart,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'themeStyle': themeStyle.name,
+    'fontOption': fontOption.name,
+    'fontScale': fontScale,
+    'fontWeight': fontWeight.name,
+    'letterSpacingOffset': letterSpacingOffset,
+    'lineHeightScale': lineHeightScale,
+    'customFontPath': customFontPath,
+    'customFontName': customFontName,
+    'customFontFamily': customFontFamily,
+    'showDashboardHeader': showDashboardHeader,
+    'showDashboardNetBalance': showDashboardNetBalance,
+    'showDashboardExpense': showDashboardExpense,
+    'showDashboardIncome': showDashboardIncome,
+    'showDashboardSpendingChart': showDashboardSpendingChart,
+    'showDashboardBudgets': showDashboardBudgets,
+    'showDashboardCategories': showDashboardCategories,
+    'showDashboardRecentTransactions': showDashboardRecentTransactions,
+    'showStatsIncome': showStatsIncome,
+    'showStatsExpense': showStatsExpense,
+    'showStatsNet': showStatsNet,
+    'showStatsTransactionCount': showStatsTransactionCount,
+    'showStatsHeatmap': showStatsHeatmap,
+    'showStatsCashFlowChart': showStatsCashFlowChart,
+    'showStatsTrendChart': showStatsTrendChart,
+    'showStatsCategoryChart': showStatsCategoryChart,
+    'showStatsRadarChart': showStatsRadarChart,
+    'showStatsScatterChart': showStatsScatterChart,
+    'showStatsBudgetChart': showStatsBudgetChart,
+  };
+
+  String encode() => jsonEncode(toJson());
+
+  factory AppearancePreferences.fromJson(Map<String, dynamic> json) {
+    bool readBool(String key) => json[key] as bool? ?? true;
+    double readDouble(String key, double fallback, double min, double max) {
+      final value = json[key];
+      if (value is num) {
+        return value.toDouble().clamp(min, max).toDouble();
+      }
+      return fallback;
+    }
+
+    return AppearancePreferences(
+      themeStyle: AppThemeStyle.fromName(json['themeStyle'] as String?),
+      fontOption: AppFontOption.fromName(json['fontOption'] as String?),
+      fontScale: readDouble('fontScale', 1.0, minFontScale, maxFontScale),
+      fontWeight: AppFontWeightOption.fromName(json['fontWeight'] as String?),
+      letterSpacingOffset: readDouble(
+        'letterSpacingOffset',
+        0.0,
+        minLetterSpacingOffset,
+        maxLetterSpacingOffset,
+      ),
+      lineHeightScale: readDouble(
+        'lineHeightScale',
+        1.0,
+        minLineHeightScale,
+        maxLineHeightScale,
+      ),
+      customFontPath: json['customFontPath'] as String?,
+      customFontName: json['customFontName'] as String?,
+      customFontFamily: json['customFontFamily'] as String?,
+      showDashboardHeader: readBool('showDashboardHeader'),
+      showDashboardNetBalance: readBool('showDashboardNetBalance'),
+      showDashboardExpense: readBool('showDashboardExpense'),
+      showDashboardIncome: readBool('showDashboardIncome'),
+      showDashboardSpendingChart: readBool('showDashboardSpendingChart'),
+      showDashboardBudgets: readBool('showDashboardBudgets'),
+      showDashboardCategories: readBool('showDashboardCategories'),
+      showDashboardRecentTransactions: readBool(
+        'showDashboardRecentTransactions',
+      ),
+      showStatsIncome: readBool('showStatsIncome'),
+      showStatsExpense: readBool('showStatsExpense'),
+      showStatsNet: readBool('showStatsNet'),
+      showStatsTransactionCount: readBool('showStatsTransactionCount'),
+      showStatsHeatmap: readBool('showStatsHeatmap'),
+      showStatsCashFlowChart: readBool('showStatsCashFlowChart'),
+      showStatsTrendChart: readBool('showStatsTrendChart'),
+      showStatsCategoryChart: readBool('showStatsCategoryChart'),
+      showStatsRadarChart: readBool('showStatsRadarChart'),
+      showStatsScatterChart: readBool('showStatsScatterChart'),
+      showStatsBudgetChart: readBool('showStatsBudgetChart'),
+    );
+  }
+
+  static AppearancePreferences decode(String? raw) {
+    if (raw == null || raw.isEmpty) return const AppearancePreferences();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return AppearancePreferences.fromJson(decoded);
+      }
+      if (decoded is Map) {
+        return AppearancePreferences.fromJson(
+          decoded.map((k, v) => MapEntry(k.toString(), v)),
+        );
+      }
+    } catch (_) {}
+    return const AppearancePreferences();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AppearancePreferences &&
+          themeStyle == other.themeStyle &&
+          fontOption == other.fontOption &&
+          fontScale == other.fontScale &&
+          fontWeight == other.fontWeight &&
+          letterSpacingOffset == other.letterSpacingOffset &&
+          lineHeightScale == other.lineHeightScale &&
+          customFontPath == other.customFontPath &&
+          customFontName == other.customFontName &&
+          customFontFamily == other.customFontFamily &&
+          showDashboardHeader == other.showDashboardHeader &&
+          showDashboardNetBalance == other.showDashboardNetBalance &&
+          showDashboardExpense == other.showDashboardExpense &&
+          showDashboardIncome == other.showDashboardIncome &&
+          showDashboardSpendingChart == other.showDashboardSpendingChart &&
+          showDashboardBudgets == other.showDashboardBudgets &&
+          showDashboardCategories == other.showDashboardCategories &&
+          showDashboardRecentTransactions ==
+              other.showDashboardRecentTransactions &&
+          showStatsIncome == other.showStatsIncome &&
+          showStatsExpense == other.showStatsExpense &&
+          showStatsNet == other.showStatsNet &&
+          showStatsTransactionCount == other.showStatsTransactionCount &&
+          showStatsHeatmap == other.showStatsHeatmap &&
+          showStatsCashFlowChart == other.showStatsCashFlowChart &&
+          showStatsTrendChart == other.showStatsTrendChart &&
+          showStatsCategoryChart == other.showStatsCategoryChart &&
+          showStatsRadarChart == other.showStatsRadarChart &&
+          showStatsScatterChart == other.showStatsScatterChart &&
+          showStatsBudgetChart == other.showStatsBudgetChart;
+
+  @override
+  int get hashCode => Object.hashAll([
+    themeStyle,
+    fontOption,
+    fontScale,
+    fontWeight,
+    letterSpacingOffset,
+    lineHeightScale,
+    customFontPath,
+    customFontName,
+    customFontFamily,
+    showDashboardHeader,
+    showDashboardNetBalance,
+    showDashboardExpense,
+    showDashboardIncome,
+    showDashboardSpendingChart,
+    showDashboardBudgets,
+    showDashboardCategories,
+    showDashboardRecentTransactions,
+    showStatsIncome,
+    showStatsExpense,
+    showStatsNet,
+    showStatsTransactionCount,
+    showStatsHeatmap,
+    showStatsCashFlowChart,
+    showStatsTrendChart,
+    showStatsCategoryChart,
+    showStatsRadarChart,
+    showStatsScatterChart,
+    showStatsBudgetChart,
+  ]);
+}

@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/app_currency.dart';
+import '../../../../shared/models/appearance_preferences.dart';
 import '../../../../shared/models/budget_overview.dart';
 import '../../../../shared/providers/currency_provider.dart';
+import '../../../../shared/providers/theme_provider.dart';
 import '../../../../shared/widgets/fading_scroll_boundary.dart';
 import '../../domain/models/statistics_summary.dart';
 import '../view_models/statistics_providers.dart';
@@ -17,6 +19,7 @@ class StatisticsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
     final currency = ref.watch(selectedCurrencyProvider);
+    final appearance = ref.watch(appearancePreferencesProvider);
     final summary = ref.watch(statisticsSummaryProvider(now.year));
     final budgets = ref.watch(
       statisticsBudgetsProvider(DateTime(now.year, now.month)),
@@ -30,6 +33,7 @@ class StatisticsScreen extends ConsumerWidget {
             summary: summary,
             currency: currency,
             budgets: budgets,
+            appearance: appearance,
           ),
           error: (error, stackTrace) => _StatisticsError(
             error: error,
@@ -46,11 +50,13 @@ class _StatisticsContent extends StatelessWidget {
   final StatisticsSummary summary;
   final AppCurrency currency;
   final AsyncValue<List<BudgetOverview>> budgets;
+  final AppearancePreferences appearance;
 
   const _StatisticsContent({
     required this.summary,
     required this.currency,
     required this.budgets,
+    required this.appearance,
   });
 
   @override
@@ -66,73 +72,125 @@ class _StatisticsContent extends StatelessWidget {
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = (constraints.maxWidth - 12) / 2;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _MetricCard(
-                  width: width,
-                  label: 'Income',
-                  value: CurrencyFormatter.formatCents(
-                    summary.incomeCents,
-                    currency,
+        if (!appearance.hasAnyStatsSection)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.insights_outlined,
+                    size: 36,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  color: theme.colorScheme.tertiary,
-                ),
-                _MetricCard(
-                  width: width,
-                  label: 'Expenses',
-                  value: CurrencyFormatter.formatCents(
-                    summary.expenseCents,
-                    currency,
+                  const SizedBox(height: 12),
+                  Text(
+                    'All stats sections are hidden',
+                    style: theme.textTheme.titleMedium,
+                    textAlign: TextAlign.center,
                   ),
-                  color: theme.colorScheme.error,
-                ),
-                _MetricCard(
-                  width: width,
-                  label: 'Net',
-                  value: CurrencyFormatter.formatCents(yearNetCents, currency),
-                  color: yearNetCents < 0
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
-                ),
-                _MetricCard(
-                  width: width,
-                  label: 'Transactions',
-                  value: '${summary.transactionCount}',
-                  color: theme.colorScheme.secondary,
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        StatisticsHeatmapCard(summary: summary, currency: currency),
-        const SizedBox(height: 12),
-        MonthlyCashFlowChartCard(summary: summary, currency: currency),
-        const SizedBox(height: 12),
-        ExpenseTrendChartCard(summary: summary, currency: currency),
-        const SizedBox(height: 12),
-        CategoryBreakdownChartCard(summary: summary, currency: currency),
-        const SizedBox(height: 12),
-        WeekdayRadarChartCard(summary: summary),
-        const SizedBox(height: 12),
-        DailySpendScatterChartCard(summary: summary),
-        const SizedBox(height: 12),
-        budgets.when(
-          data: (items) => BudgetUtilizationChartCard(
-            budgets: items,
-            currency: currency,
+                  const SizedBox(height: 6),
+                  Text(
+                    'Enable metrics or charts in Settings → Appearance.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
           ),
-          error: (error, stackTrace) => _StatisticsError(
-            error: error,
-            title: 'Unable to load budget statistics',
+        if (appearance.hasAnyStatsMetric) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  if (appearance.showStatsIncome)
+                    _MetricCard(
+                      width: width,
+                      label: 'Income',
+                      value: CurrencyFormatter.formatCents(
+                        summary.incomeCents,
+                        currency,
+                      ),
+                      color: theme.colorScheme.tertiary,
+                    ),
+                  if (appearance.showStatsExpense)
+                    _MetricCard(
+                      width: width,
+                      label: 'Expenses',
+                      value: CurrencyFormatter.formatCents(
+                        summary.expenseCents,
+                        currency,
+                      ),
+                      color: theme.colorScheme.error,
+                    ),
+                  if (appearance.showStatsNet)
+                    _MetricCard(
+                      width: width,
+                      label: 'Net',
+                      value: CurrencyFormatter.formatCents(
+                        yearNetCents,
+                        currency,
+                      ),
+                      color: yearNetCents < 0
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary,
+                    ),
+                  if (appearance.showStatsTransactionCount)
+                    _MetricCard(
+                      width: width,
+                      label: 'Transactions',
+                      value: '${summary.transactionCount}',
+                      color: theme.colorScheme.secondary,
+                    ),
+                ],
+              );
+            },
           ),
-          loading: () => const _StatisticsLoadingCard(),
-        ),
+          const SizedBox(height: 16),
+        ],
+        if (appearance.showStatsHeatmap) ...[
+          StatisticsHeatmapCard(summary: summary, currency: currency),
+          const SizedBox(height: 12),
+        ],
+        if (appearance.showStatsCashFlowChart) ...[
+          MonthlyCashFlowChartCard(summary: summary, currency: currency),
+          const SizedBox(height: 12),
+        ],
+        if (appearance.showStatsTrendChart) ...[
+          ExpenseTrendChartCard(summary: summary, currency: currency),
+          const SizedBox(height: 12),
+        ],
+        if (appearance.showStatsCategoryChart) ...[
+          CategoryBreakdownChartCard(summary: summary, currency: currency),
+          const SizedBox(height: 12),
+        ],
+        if (appearance.showStatsRadarChart) ...[
+          WeekdayRadarChartCard(summary: summary),
+          const SizedBox(height: 12),
+        ],
+        if (appearance.showStatsScatterChart) ...[
+          DailySpendScatterChartCard(summary: summary),
+          const SizedBox(height: 12),
+        ],
+        if (appearance.showStatsBudgetChart) ...[
+          budgets.when(
+            data: (items) => BudgetUtilizationChartCard(
+              budgets: items,
+              currency: currency,
+            ),
+            error: (error, stackTrace) => _StatisticsError(
+              error: error,
+              title: 'Unable to load budget statistics',
+            ),
+            loading: () => const _StatisticsLoadingCard(),
+          ),
+        ],
         const SizedBox(height: 24),
       ],
     );

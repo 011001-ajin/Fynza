@@ -2,9 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/currency_service.dart';
+import 'core/services/custom_font_service.dart';
+import 'core/services/dynamic_color_service.dart';
+import 'core/services/theme_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/constants/capture_constants.dart';
 import 'core/di/database_provider.dart';
+import 'shared/models/app_font_settings.dart';
+import 'shared/models/app_theme_mode.dart';
+import 'shared/models/app_theme_style.dart';
+import 'shared/providers/theme_provider.dart';
 import 'shared/widgets/app_alert_host.dart';
 import 'features/auto_capture/data/services/capture_preferences_service.dart';
 import 'features/auto_capture/data/services/auto_capture_scheduler.dart';
@@ -17,12 +24,45 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
 
+  try {
+    final themeService = ThemeService(prefs);
+    final appearance = themeService.getAppearancePreferences();
+    if (appearance.hasCustomFont) {
+      final loaded = await CustomFontService().loadSavedFont(
+        filePath: appearance.customFontPath!,
+        familyName: appearance.customFontFamily!,
+      );
+      if (!loaded) {
+        await themeService.setAppearancePreferences(
+          appearance.copyWith(
+            clearCustomFont: true,
+            fontOption: appearance.fontOption == AppFontOption.custom
+                ? AppFontOption.googleSans
+                : appearance.fontOption,
+          ),
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('Custom font startup load failed: ${e.runtimeType}');
+  }
+
+  DynamicColorPalette? initialDynamicPalette;
+  try {
+    initialDynamicPalette = await DynamicColorService().getDynamicColorPalette();
+  } catch (e) {
+    debugPrint('Dynamic color load failed: ${e.runtimeType}');
+  }
+
   runApp(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         capturePreferencesServiceProvider.overrideWithValue(
           CapturePreferencesService(prefs),
+        ),
+        initialDynamicColorPaletteProvider.overrideWithValue(
+          initialDynamicPalette,
         ),
       ],
       child: const FynzaApp(),
@@ -41,22 +81,59 @@ void main() async {
   }
 }
 
-class FynzaApp extends StatelessWidget {
+class FynzaApp extends ConsumerWidget {
   const FynzaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appThemeMode = ref.watch(themeModeProvider);
+    final appearance = ref.watch(appearancePreferencesProvider);
+    final dynamicPalette = ref.watch(dynamicColorPaletteProvider);
+    final themeMode = switch (appThemeMode) {
+      AppThemeMode.system => ThemeMode.system,
+      AppThemeMode.light => ThemeMode.light,
+      AppThemeMode.dark => ThemeMode.dark,
+    };
+
+    final lightTheme = AppTheme.buildLightTheme(
+      style: appearance.themeStyle,
+      dynamicPalette: dynamicPalette,
+      fontFamily: appearance.effectiveFontFamily,
+      fontWeight: appearance.fontWeight,
+      letterSpacingOffset: appearance.letterSpacingOffset,
+      lineHeightScale: appearance.lineHeightScale,
+    );
+    final darkTheme = AppTheme.buildDarkTheme(
+      style: appearance.themeStyle,
+      dynamicPalette: dynamicPalette,
+      fontFamily: appearance.effectiveFontFamily,
+      fontWeight: appearance.fontWeight,
+      letterSpacingOffset: appearance.letterSpacingOffset,
+      lineHeightScale: appearance.lineHeightScale,
+    );
+
     return MaterialApp(
       title: 'Fynza',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: themeMode,
       onGenerateRoute: AppRouteFactory.onGenerateRoute,
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [child ?? const SizedBox.shrink(), const AppAlertHost()],
-      ),
+      builder: (context, child) {
+        final content = Stack(
+          fit: StackFit.expand,
+          children: [child ?? const SizedBox.shrink(), const AppAlertHost()],
+        );
+        if ((appearance.fontScale - 1.0).abs() < 0.001) {
+          return content;
+        }
+        return MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(appearance.fontScale)),
+          child: content,
+        );
+      },
       home: const MainScaffold(),
     );
   }

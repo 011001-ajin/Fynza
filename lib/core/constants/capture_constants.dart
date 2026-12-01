@@ -42,10 +42,10 @@ class CaptureConstants {
 
     // Major Indian Banking apps
     'com.snapwork.hdfc', // HDFC Bank MobileBanking
-    'com.enStage.wibmo.hdfc', // HDFC PayZapp
+    'com.enstage.wibmo.hdfc', // HDFC PayZapp
     'com.csam.icici.bank.imobile', // ICICI iMobile
     'com.sbi.lotusintouch', // SBI YONO
-    'com.sbi.SBIFreedomPlus', // SBI YONO Lite
+    'com.sbi.sbifreedomplus', // SBI YONO Lite
     'com.axis.mobile', // Axis Mobile
     'com.msf.kbank.mobile', // Kotak 811
     'com.bankofbaroda.mconnect', // BOB World

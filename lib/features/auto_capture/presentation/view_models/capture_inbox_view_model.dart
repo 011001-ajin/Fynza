@@ -10,31 +10,39 @@ import '../../domain/repositories/capture_control_repository.dart';
 class CaptureInboxState {
   final List<CaptureItem> pendingItems;
   final List<CaptureItem> recentlyAutoAdded;
+  final bool isMasterEnabled;
   final bool isPermissionGranted;
   final bool isLoading;
+  final bool isRefreshing;
   final String? errorMessage;
 
   const CaptureInboxState({
     this.pendingItems = const [],
     this.recentlyAutoAdded = const [],
+    this.isMasterEnabled = true,
     this.isPermissionGranted = true,
     this.isLoading = false,
+    this.isRefreshing = false,
     this.errorMessage,
   });
 
   CaptureInboxState copyWith({
     List<CaptureItem>? pendingItems,
     List<CaptureItem>? recentlyAutoAdded,
+    bool? isMasterEnabled,
     bool? isPermissionGranted,
     bool? isLoading,
+    bool? isRefreshing,
     String? errorMessage,
     bool clearError = false,
   }) {
     return CaptureInboxState(
       pendingItems: pendingItems ?? this.pendingItems,
       recentlyAutoAdded: recentlyAutoAdded ?? this.recentlyAutoAdded,
+      isMasterEnabled: isMasterEnabled ?? this.isMasterEnabled,
       isPermissionGranted: isPermissionGranted ?? this.isPermissionGranted,
       isLoading: isLoading ?? this.isLoading,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -46,18 +54,26 @@ class CaptureInboxViewModel extends StateNotifier<CaptureInboxState> {
 
   StreamSubscription<List<CaptureItem>>? _pendingSub;
   StreamSubscription<List<CaptureItem>>? _autoAddedSub;
+  StreamSubscription<bool>? _masterEnabledSub;
 
   CaptureInboxViewModel(this._repository, this._controlRepository)
-    : super(const CaptureInboxState(isLoading: true)) {
+    : super(
+        CaptureInboxState(
+          isLoading: true,
+          isMasterEnabled: _controlRepository.isMasterEnabled(),
+        ),
+      ) {
     _init();
   }
 
   void _init() {
     _pendingSub = _repository.watchPendingCaptures().listen(
       (items) {
+        if (!mounted) return;
         state = state.copyWith(pendingItems: items, isLoading: false);
       },
       onError: (e) {
+        if (!mounted) return;
         state = state.copyWith(
           errorMessage: 'Failed to load inbox items',
           isLoading: false,
@@ -66,7 +82,15 @@ class CaptureInboxViewModel extends StateNotifier<CaptureInboxState> {
     );
 
     _autoAddedSub = _repository.watchRecentlyAutoAdded().listen((items) {
+      if (!mounted) return;
       state = state.copyWith(recentlyAutoAdded: items);
+    }, onError: (_) {});
+
+    _masterEnabledSub = _controlRepository.watchMasterEnabled().listen((
+      enabled,
+    ) {
+      if (!mounted) return;
+      state = state.copyWith(isMasterEnabled: enabled);
     }, onError: (_) {});
 
     checkPermission();
@@ -75,11 +99,30 @@ class CaptureInboxViewModel extends StateNotifier<CaptureInboxState> {
 
   Future<void> checkPermission() async {
     final granted = await _controlRepository.isPermissionGranted();
+    if (!mounted) return;
     state = state.copyWith(isPermissionGranted: granted);
   }
 
+  Future<void> setMasterEnabled(bool enabled) async {
+    await _controlRepository.setMasterEnabled(enabled);
+    if (!mounted) return;
+    state = state.copyWith(isMasterEnabled: enabled);
+    if (enabled) {
+      await checkPermission();
+      await drain();
+    }
+  }
+
   Future<void> drain() async {
-    await _controlRepository.drainNow();
+    if (state.isRefreshing) return;
+    state = state.copyWith(isRefreshing: true);
+    try {
+      await _controlRepository.drainNow();
+    } finally {
+      if (mounted) {
+        state = state.copyWith(isRefreshing: false);
+      }
+    }
   }
 
   Future<void> dismiss(int id) async {
@@ -118,6 +161,7 @@ class CaptureInboxViewModel extends StateNotifier<CaptureInboxState> {
   void dispose() {
     _pendingSub?.cancel();
     _autoAddedSub?.cancel();
+    _masterEnabledSub?.cancel();
     super.dispose();
   }
 }

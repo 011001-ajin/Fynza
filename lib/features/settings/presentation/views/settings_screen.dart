@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
+import 'package:fynza/shared/widgets/fluid_segmented_control.dart';
 import '../../../../core/constants/capture_constants.dart';
+import '../../../../shared/models/app_font_settings.dart';
+import '../../../../shared/models/app_theme_mode.dart';
+import '../../../../shared/models/app_theme_style.dart';
+import '../../../../shared/models/appearance_preferences.dart';
+import '../../../../shared/providers/app_alert_provider.dart';
 import '../../../../shared/providers/currency_provider.dart';
 import '../../../../shared/models/app_currency.dart';
 import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/auto_capture_enabled_provider.dart';
+import '../../../../shared/providers/theme_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -16,6 +23,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isCurrencyExpanded = false;
+  bool _isStyleExpanded = false;
+  bool _isFontExpanded = false;
+  bool _isDashboardExpanded = false;
+  bool _isStatsExpanded = false;
+  bool _isPickingFont = false;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +36,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final customDetails = ref.watch(customCurrencyProvider);
     final currencyNotifier = ref.read(selectedCurrencyProvider.notifier);
     final customNotifier = ref.read(customCurrencyProvider.notifier);
+    final selectedThemeMode = ref.watch(themeModeProvider);
+    final themeNotifier = ref.read(themeModeProvider.notifier);
+    final appearance = ref.watch(appearancePreferencesProvider);
+    final appearanceNotifier = ref.read(appearancePreferencesProvider.notifier);
+    final dynamicPalette = ref.watch(dynamicColorPaletteProvider);
+    final dynamicPaletteNotifier = ref.read(
+      dynamicColorPaletteProvider.notifier,
+    );
 
     // Effective display values — use custom details when 'Other' is active
     final badgeSymbol =
@@ -197,6 +217,410 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            const _SectionHeader(label: 'Appearance'),
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.palette_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Theme',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                selectedThemeMode.description,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FluidSegmentedControl<AppThemeMode>(
+                        padding: EdgeInsets.zero,
+                        items: AppThemeMode.values,
+                        selectedItem: selectedThemeMode,
+                        onSelectedItemChanged: themeNotifier.setThemeMode,
+                        labelBuilder: (mode) => mode.label,
+                        iconBuilder: (mode) => switch (mode) {
+                          AppThemeMode.system => Icons.brightness_auto_outlined,
+                          AppThemeMode.light => Icons.light_mode_outlined,
+                          AppThemeMode.dark => Icons.dark_mode_outlined,
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _ThemeStyleCard(
+              selectedStyle: appearance.themeStyle,
+              dynamicPalette: dynamicPalette,
+              isExpanded: _isStyleExpanded,
+              onToggleExpanded: () {
+                setState(() {
+                  _isStyleExpanded = !_isStyleExpanded;
+                });
+              },
+              onSelectStyle: (style) async {
+                if (style == AppThemeStyle.dynamic) {
+                  await dynamicPaletteNotifier.refresh();
+                }
+                await appearanceNotifier.update(
+                  (c) => c.copyWith(themeStyle: style),
+                );
+              },
+            ),
+            _FontCustomizationCard(
+              appearance: appearance,
+              isExpanded: _isFontExpanded,
+              isPickingFont: _isPickingFont,
+              onToggleExpanded: () {
+                setState(() {
+                  _isFontExpanded = !_isFontExpanded;
+                });
+              },
+              onSelectFontOption: (option) {
+                appearanceNotifier.update((c) => c.copyWith(fontOption: option));
+              },
+              onPickCustomFont: () async {
+                setState(() => _isPickingFont = true);
+                try {
+                  final info = await appearanceNotifier.pickAndApplyCustomFont();
+                  if (!context.mounted || info == null) return;
+                  ref
+                      .read(appAlertProvider.notifier)
+                      .show(
+                        'Loaded custom font "${info.displayName}"',
+                        tone: AppAlertTone.success,
+                      );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ref
+                      .read(appAlertProvider.notifier)
+                      .show(
+                        'Could not load font: $e',
+                        tone: AppAlertTone.error,
+                      );
+                } finally {
+                  if (mounted) {
+                    setState(() => _isPickingFont = false);
+                  }
+                }
+              },
+              onRemoveCustomFont: () async {
+                await appearanceNotifier.removeCustomFont();
+                if (!context.mounted) return;
+                ref
+                    .read(appAlertProvider.notifier)
+                    .show('Custom font removed', tone: AppAlertTone.information);
+              },
+              onWeightChanged: (weight) {
+                appearanceNotifier.update((c) => c.copyWith(fontWeight: weight));
+              },
+              onFontScaleChanged: (scale) {
+                appearanceNotifier.update((c) => c.copyWith(fontScale: scale));
+              },
+              onLineHeightChanged: (height) {
+                appearanceNotifier.update(
+                  (c) => c.copyWith(lineHeightScale: height),
+                );
+              },
+              onLetterSpacingChanged: (spacing) {
+                appearanceNotifier.update(
+                  (c) => c.copyWith(letterSpacingOffset: spacing),
+                );
+              },
+              onResetFont: () => appearanceNotifier.resetTypography(),
+            ),
+            _ExpandableVisibilityCard(
+              icon: Icons.dashboard_customize_outlined,
+              title: 'Dashboard layout',
+              subtitle: 'Choose cards and sections shown on Dashboard',
+              badgeLabel:
+                  '${appearance.dashboardVisibleCount}/${AppearancePreferences.dashboardOptionCount}',
+              isExpanded: _isDashboardExpanded,
+              onToggleExpanded: () {
+                setState(() {
+                  _isDashboardExpanded = !_isDashboardExpanded;
+                });
+              },
+              showResetAction:
+                  appearance.dashboardVisibleCount <
+                  AppearancePreferences.dashboardOptionCount,
+              onShowAll: () => appearanceNotifier.update(
+                (current) => current.copyWith(
+                  showDashboardHeader: true,
+                  showDashboardNetBalance: true,
+                  showDashboardExpense: true,
+                  showDashboardIncome: true,
+                  showDashboardSpendingChart: true,
+                  showDashboardBudgets: true,
+                  showDashboardCategories: true,
+                  showDashboardRecentTransactions: true,
+                ),
+              ),
+              groups: [
+                _VisibilityGroup(
+                  options: [
+                    _VisibilityOption(
+                      title: 'Overview header',
+                      subtitle: 'Greeting and title at top of Dashboard',
+                      icon: Icons.title_rounded,
+                      value: appearance.showDashboardHeader,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardHeader: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Net balance card',
+                      subtitle: 'Total balance summary for the month',
+                      icon: Icons.account_balance_wallet_outlined,
+                      value: appearance.showDashboardNetBalance,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardNetBalance: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Expense card',
+                      subtitle: 'Monthly spending total card',
+                      icon: Icons.arrow_upward_rounded,
+                      value: appearance.showDashboardExpense,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardExpense: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Income card',
+                      subtitle: 'Monthly income total card',
+                      icon: Icons.arrow_downward_rounded,
+                      value: appearance.showDashboardIncome,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardIncome: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Spending overview chart',
+                      subtitle: 'Donut chart and category breakdown',
+                      icon: Icons.donut_large_outlined,
+                      value: appearance.showDashboardSpendingChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardSpendingChart: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Budgets shortcut',
+                      subtitle: 'Quick access to monthly budgets',
+                      icon: Icons.pie_chart_outline,
+                      value: appearance.showDashboardBudgets,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardBudgets: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Categories shortcut',
+                      subtitle: 'Quick access to manage categories',
+                      icon: Icons.category_outlined,
+                      value: appearance.showDashboardCategories,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardCategories: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Recent transactions',
+                      subtitle: 'Latest transactions list on Dashboard',
+                      icon: Icons.receipt_long_outlined,
+                      value: appearance.showDashboardRecentTransactions,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showDashboardRecentTransactions: v),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            _ExpandableVisibilityCard(
+              icon: Icons.insights_outlined,
+              title: 'Stats & charts',
+              subtitle: 'Choose metrics, charts, and graphs on Stats',
+              badgeLabel:
+                  '${appearance.statsVisibleCount}/${AppearancePreferences.statsOptionCount}',
+              isExpanded: _isStatsExpanded,
+              onToggleExpanded: () {
+                setState(() {
+                  _isStatsExpanded = !_isStatsExpanded;
+                });
+              },
+              showResetAction:
+                  appearance.statsVisibleCount <
+                  AppearancePreferences.statsOptionCount,
+              onShowAll: () => appearanceNotifier.update(
+                (current) => current.copyWith(
+                  showStatsIncome: true,
+                  showStatsExpense: true,
+                  showStatsNet: true,
+                  showStatsTransactionCount: true,
+                  showStatsHeatmap: true,
+                  showStatsCashFlowChart: true,
+                  showStatsTrendChart: true,
+                  showStatsCategoryChart: true,
+                  showStatsRadarChart: true,
+                  showStatsScatterChart: true,
+                  showStatsBudgetChart: true,
+                ),
+              ),
+              groups: [
+                _VisibilityGroup(
+                  heading: 'Summary Metrics',
+                  options: [
+                    _VisibilityOption(
+                      title: 'Income metric',
+                      subtitle: 'Yearly income card',
+                      icon: Icons.arrow_downward_rounded,
+                      value: appearance.showStatsIncome,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsIncome: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Expenses metric',
+                      subtitle: 'Yearly expenses card',
+                      icon: Icons.arrow_upward_rounded,
+                      value: appearance.showStatsExpense,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsExpense: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Net metric',
+                      subtitle: 'Yearly net savings card',
+                      icon: Icons.balance_outlined,
+                      value: appearance.showStatsNet,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsNet: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Transactions count',
+                      subtitle: 'Total yearly transaction count card',
+                      icon: Icons.tag_rounded,
+                      value: appearance.showStatsTransactionCount,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsTransactionCount: v),
+                      ),
+                    ),
+                  ],
+                ),
+                _VisibilityGroup(
+                  heading: 'Charts & Graphs',
+                  options: [
+                    _VisibilityOption(
+                      title: 'Daily spending heatmap',
+                      subtitle: 'Calendar grid of daily expenses',
+                      icon: Icons.calendar_view_month_outlined,
+                      value: appearance.showStatsHeatmap,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsHeatmap: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Monthly cash flow',
+                      subtitle: 'Income vs. expense bar chart',
+                      icon: Icons.bar_chart_rounded,
+                      value: appearance.showStatsCashFlowChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsCashFlowChart: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Expense trend',
+                      subtitle: 'Monthly spending line chart',
+                      icon: Icons.show_chart_rounded,
+                      value: appearance.showStatsTrendChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsTrendChart: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Category breakdown',
+                      subtitle: 'Yearly category pie chart',
+                      icon: Icons.pie_chart_outline,
+                      value: appearance.showStatsCategoryChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsCategoryChart: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Spending by weekday',
+                      subtitle: 'Weekday radar chart',
+                      icon: Icons.radar_outlined,
+                      value: appearance.showStatsRadarChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsRadarChart: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Daily spend scatter',
+                      subtitle: 'Spend distribution scatter plot',
+                      icon: Icons.scatter_plot_outlined,
+                      value: appearance.showStatsScatterChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsScatterChart: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Budget utilization',
+                      subtitle: 'Current-month budget progress chart',
+                      icon: Icons.speed_outlined,
+                      value: appearance.showStatsBudgetChart,
+                      onChanged: (v) => appearanceNotifier.update(
+                        (c) => c.copyWith(showStatsBudgetChart: v),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (selectedThemeMode != AppThemeMode.system ||
+                appearance != const AppearancePreferences())
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      await themeNotifier.setThemeMode(AppThemeMode.system);
+                      await appearanceNotifier.resetToDefaults();
+                    },
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: const Text('Reset appearance'),
+                  ),
+                ),
+              ),
             const SizedBox(height: 16),
             const _SectionHeader(label: 'Data & Storage'),
             Card(
@@ -515,6 +939,710 @@ class _CurrencyChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _VisibilityOption {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _VisibilityOption({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.value,
+    required this.onChanged,
+  });
+}
+
+class _VisibilityGroup {
+  final String? heading;
+  final List<_VisibilityOption> options;
+
+  const _VisibilityGroup({this.heading, required this.options});
+}
+
+class _ExpandableVisibilityCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String badgeLabel;
+  final bool isExpanded;
+  final VoidCallback onToggleExpanded;
+  final bool showResetAction;
+  final VoidCallback onShowAll;
+  final List<_VisibilityGroup> groups;
+
+  const _ExpandableVisibilityCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.badgeLabel,
+    required this.isExpanded,
+    required this.onToggleExpanded,
+    required this.showResetAction,
+    required this.onShowAll,
+    required this.groups,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onToggleExpanded,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: theme.colorScheme.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: isExpanded
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 12),
+                          if (showResetAction)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: onShowAll,
+                                child: const Text('Show all'),
+                              ),
+                            ),
+                          for (final group in groups) ...[
+                            if (group.heading != null) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 8,
+                                  bottom: 4,
+                                ),
+                                child: Text(
+                                  group.heading!,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            for (final option in group.options)
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                secondary: Icon(
+                                  option.icon,
+                                  size: 20,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                title: Text(option.title),
+                                subtitle: Text(option.subtitle),
+                                value: option.value,
+                                onChanged: option.onChanged,
+                              ),
+                          ],
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeStyleCard extends StatelessWidget {
+  final AppThemeStyle selectedStyle;
+  final DynamicColorPalette? dynamicPalette;
+  final bool isExpanded;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<AppThemeStyle> onSelectStyle;
+
+  const _ThemeStyleCard({
+    required this.selectedStyle,
+    required this.dynamicPalette,
+    required this.isExpanded,
+    required this.onToggleExpanded,
+    required this.onSelectStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDynamic = selectedStyle == AppThemeStyle.dynamic;
+    final selectedSeed = Color(
+      isDynamic && dynamicPalette != null
+          ? dynamicPalette!.seedColorValue
+          : selectedStyle.seedColorValue,
+    );
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onToggleExpanded,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.color_lens_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Style & colors',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Dynamic wallpaper or Material palette',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: selectedSeed,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          selectedStyle.label,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: isExpanded
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 12),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            secondary: dynamicPalette != null
+                                ? Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: Color(
+                                        dynamicPalette!.seedColorValue,
+                                      ),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: theme.colorScheme.outlineVariant,
+                                      ),
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.wallpaper_outlined,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                            title: const Text('Dynamic color'),
+                            subtitle: Text(
+                              dynamicPalette != null
+                                  ? 'Match colors from your device wallpaper'
+                                  : 'Uses device wallpaper on Android 8.1+ (Honey Amber fallback)',
+                            ),
+                            value: isDynamic,
+                            onChanged: (enabled) => onSelectStyle(
+                              enabled
+                                  ? AppThemeStyle.dynamic
+                                  : AppThemeStyle.amber,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Material palettes',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: AppThemeStyle.presetStyles.map((style) {
+                              final isSelected = style == selectedStyle;
+                              final swatchColor = Color(style.seedColorValue);
+                              return ChoiceChip(
+                                avatar: Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    color: swatchColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                label: Text(style.label),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    onSelectStyle(style);
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FontCustomizationCard extends StatelessWidget {
+  final AppearancePreferences appearance;
+  final bool isExpanded;
+  final bool isPickingFont;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<AppFontOption> onSelectFontOption;
+  final VoidCallback onPickCustomFont;
+  final VoidCallback onRemoveCustomFont;
+  final ValueChanged<AppFontWeightOption> onWeightChanged;
+  final ValueChanged<double> onFontScaleChanged;
+  final ValueChanged<double> onLineHeightChanged;
+  final ValueChanged<double> onLetterSpacingChanged;
+  final VoidCallback onResetFont;
+
+  const _FontCustomizationCard({
+    required this.appearance,
+    required this.isExpanded,
+    required this.isPickingFont,
+    required this.onToggleExpanded,
+    required this.onSelectFontOption,
+    required this.onPickCustomFont,
+    required this.onRemoveCustomFont,
+    required this.onWeightChanged,
+    required this.onFontScaleChanged,
+    required this.onLineHeightChanged,
+    required this.onLetterSpacingChanged,
+    required this.onResetFont,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final builtInFonts = [
+      AppFontOption.googleSans,
+      AppFontOption.systemDefault,
+      AppFontOption.serif,
+      AppFontOption.monospace,
+    ];
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onToggleExpanded,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.font_download_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Font & typography',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Font family, custom font, size & spacing',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${appearance.activeFontDisplayName} • ${(appearance.fontScale * 100).round()}%',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: isExpanded
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 16),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Preview',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '₹ 12,450.00',
+                                  style: theme.textTheme.titleLarge,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Coffee & Snacks — Today, 4:30 PM',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Font family',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final option in builtInFonts)
+                                ChoiceChip(
+                                  label: Text(option.label),
+                                  selected: appearance.fontOption == option,
+                                  onSelected: (selected) {
+                                    if (selected) onSelectFontOption(option);
+                                  },
+                                ),
+                              if (appearance.hasCustomFont)
+                                ChoiceChip(
+                                  label: Text(
+                                    appearance.customFontName ?? 'Custom Font',
+                                  ),
+                                  selected:
+                                      appearance.fontOption ==
+                                      AppFontOption.custom,
+                                  onSelected: (selected) {
+                                    if (selected) {
+                                      onSelectFontOption(AppFontOption.custom);
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: isPickingFont
+                                    ? null
+                                    : onPickCustomFont,
+                                icon: isPickingFont
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.upload_file_outlined),
+                                label: Text(
+                                  appearance.hasCustomFont
+                                      ? 'Change custom font'
+                                      : 'Import .ttf / .otf font',
+                                ),
+                              ),
+                              if (appearance.hasCustomFont)
+                                TextButton(
+                                  onPressed: onRemoveCustomFont,
+                                  child: const Text('Remove'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Font weight',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FluidSegmentedControl<AppFontWeightOption>(
+                              padding: EdgeInsets.zero,
+                              items: AppFontWeightOption.values,
+                              selectedItem: appearance.fontWeight,
+                              onSelectedItemChanged: onWeightChanged,
+                              labelBuilder: (w) => w.label,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _AttributeSlider(
+                            label: 'Font size',
+                            valueLabel:
+                                '${(appearance.fontScale * 100).round()}%',
+                            value: appearance.fontScale,
+                            min: AppearancePreferences.minFontScale,
+                            max: AppearancePreferences.maxFontScale,
+                            divisions: 9,
+                            onChanged: onFontScaleChanged,
+                          ),
+                          _AttributeSlider(
+                            label: 'Line height',
+                            valueLabel:
+                                '${appearance.lineHeightScale.toStringAsFixed(2)}x',
+                            value: appearance.lineHeightScale,
+                            min: AppearancePreferences.minLineHeightScale,
+                            max: AppearancePreferences.maxLineHeightScale,
+                            divisions: 11,
+                            onChanged: onLineHeightChanged,
+                          ),
+                          _AttributeSlider(
+                            label: 'Letter spacing',
+                            valueLabel: appearance.letterSpacingOffset >= 0
+                                ? '+${appearance.letterSpacingOffset.toStringAsFixed(1)}'
+                                : appearance.letterSpacingOffset
+                                      .toStringAsFixed(1),
+                            value: appearance.letterSpacingOffset,
+                            min: AppearancePreferences.minLetterSpacingOffset,
+                            max: AppearancePreferences.maxLetterSpacingOffset,
+                            divisions: 15,
+                            onChanged: onLetterSpacingChanged,
+                          ),
+                          if (!appearance.hasDefaultTypography)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: onResetFont,
+                                child: const Text('Reset font'),
+                              ),
+                            ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AttributeSlider extends StatelessWidget {
+  final String label;
+  final String valueLabel;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  const _AttributeSlider({
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              valueLabel,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max).toDouble(),
+          min: min,
+          max: max,
+          divisions: divisions,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }

@@ -110,10 +110,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           Consumer(
             builder: (context, ref, _) {
               final isAutoCaptureEnabled = state.autoCaptureEnabled;
-              if (!CaptureConstants.isEnabled || !isAutoCaptureEnabled) {
+              final count = state.pendingCaptureCount;
+              if (!CaptureConstants.isEnabled ||
+                  (!isAutoCaptureEnabled && count == 0)) {
                 return const SizedBox.shrink();
               }
-              final count = state.pendingCaptureCount;
               return IconButton(
                 tooltip: 'Capture Inbox',
                 icon: Badge(

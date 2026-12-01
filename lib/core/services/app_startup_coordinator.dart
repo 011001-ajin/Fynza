@@ -20,4 +20,10 @@ class AppStartupCoordinator {
       await _captureScheduler.drainNow();
     }
   }
+
+  Future<void> runResumeTasks({required bool autoCaptureEnabled}) async {
+    if (CaptureConstants.isEnabled && autoCaptureEnabled) {
+      await _captureScheduler.drainNow();
+    }
+  }
 }

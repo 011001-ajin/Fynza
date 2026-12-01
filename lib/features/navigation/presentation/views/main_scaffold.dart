@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/database_provider.dart';
+import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/auto_capture_enabled_provider.dart';
+import '../../../../shared/providers/theme_provider.dart';
 import '../../../dashboard/presentation/views/dashboard_screen.dart';
 import '../../../settings/presentation/views/settings_screen.dart';
 import '../../../statistics/presentation/views/statistics_screen.dart';
 import '../../../transactions/presentation/views/transactions_screen.dart';
-import '../../../transactions/presentation/views/transaction_form_screen.dart';
 
 class MainScaffold extends ConsumerStatefulWidget {
   const MainScaffold({super.key});
@@ -16,12 +17,14 @@ class MainScaffold extends ConsumerStatefulWidget {
   ConsumerState<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState extends ConsumerState<MainScaffold> {
+class _MainScaffoldState extends ConsumerState<MainScaffold>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(appStartupCoordinatorProvider)
@@ -29,6 +32,24 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             autoCaptureEnabled: ref.read(autoCaptureEnabledProvider),
           );
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref
+          .read(appStartupCoordinatorProvider)
+          .runResumeTasks(
+            autoCaptureEnabled: ref.read(autoCaptureEnabledProvider),
+          );
+      ref.read(dynamicColorPaletteProvider.notifier).refresh();
+    }
   }
 
   @override
@@ -96,9 +117,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   }
 
   void _addTransaction() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const TransactionFormScreen()),
-    );
+    Navigator.of(context).pushNamed<void>(AppRouteNames.transactionForm);
   }
 
   static const _barDestinations = [

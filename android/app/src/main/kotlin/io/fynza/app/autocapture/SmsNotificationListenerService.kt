@@ -39,10 +39,10 @@ class SmsNotificationListenerService : NotificationListenerService() {
             "in.amazon.mShop.android.shopping",
             "com.samsung.android.spay",
             "com.snapwork.hdfc",
-            "com.enStage.wibmo.hdfc",
+            "com.enstage.wibmo.hdfc",
             "com.csam.icici.bank.imobile",
             "com.sbi.lotusintouch",
-            "com.sbi.SBIFreedomPlus",
+            "com.sbi.sbifreedomplus",
             "com.axis.mobile",
             "com.msf.kbank.mobile",
             "com.bankofbaroda.mconnect",
@@ -99,12 +99,21 @@ class SmsNotificationListenerService : NotificationListenerService() {
             // Extract sender (title) and message text
             val extras = notification.extras ?: return
             val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
-            val text = extractNotificationText(notification, extras)
+            val bodyText = extractNotificationText(notification, extras)
 
-            if (text.isEmpty()) return
+            // Payment apps sometimes place the amount/merchant in the title (e.g. "Paid ₹150 to Swiggy")
+            val effectiveText = when {
+                bodyText.isNotEmpty() && CURRENCY_REGEX.containsMatchIn(bodyText) -> bodyText
+                !isSmsApp && title.isNotEmpty() && CURRENCY_REGEX.containsMatchIn(title) -> {
+                    if (bodyText.isEmpty()) title else "$title. $bodyText"
+                }
+                else -> bodyText
+            }
+
+            if (effectiveText.isEmpty()) return
 
             // Rule 3: Native pre-filter: queue only if currency marker is present
-            if (!CURRENCY_REGEX.containsMatchIn(text)) {
+            if (!CURRENCY_REGEX.containsMatchIn(effectiveText)) {
                 return
             }
 
@@ -116,7 +125,7 @@ class SmsNotificationListenerService : NotificationListenerService() {
                 key = key,
                 packageName = packageName,
                 title = title,
-                text = text,
+                text = effectiveText,
                 postTime = postTime,
                 isSmsApp = isSmsApp
             )
@@ -155,6 +164,18 @@ class SmsNotificationListenerService : NotificationListenerService() {
                 if (sb.isNotEmpty()) {
                     return sb.toString().trim()
                 }
+            }
+        }
+
+        // Priority 4: EXTRA_TEXT_LINES (InboxStyle)
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+        if (textLines != null && textLines.isNotEmpty()) {
+            val joined = textLines
+                .mapNotNull { it?.toString()?.trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString(" ")
+            if (joined.isNotEmpty()) {
+                return joined
             }
         }
 

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 import '../../../../shared/providers/currency_provider.dart';
-import '../../../../core/theme/spring_curves.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/category.dart';
 import '../../../../shared/widgets/category_icon.dart';
@@ -211,7 +210,7 @@ class _BudgetFormDialogState extends ConsumerState<BudgetFormDialog> {
                             icon: AnimatedRotation(
                               turns: _isCategoryListExpanded ? 0.5 : 0,
                               duration: const Duration(milliseconds: 220),
-                              curve: SpringCurves.criticallyDamped,
+                              curve: Curves.easeOutCubic,
                               child: const Icon(Icons.expand_more_rounded),
                             ),
                             label: Text(
@@ -224,12 +223,12 @@ class _BudgetFormDialogState extends ConsumerState<BudgetFormDialog> {
                       ClipRect(
                         child: AnimatedSize(
                           duration: const Duration(milliseconds: 260),
-                          curve: SpringCurves.criticallyDamped,
+                          curve: Curves.easeOutCubic,
                           alignment: Alignment.topCenter,
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 180),
                             reverseDuration: const Duration(milliseconds: 140),
-                            switchInCurve: SpringCurves.criticallyDamped,
+                            switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeIn,
                             transitionBuilder: (child, animation) =>
                                 FadeTransition(

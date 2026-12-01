@@ -8,6 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/global_month_provider.dart';
+import '../../../../shared/providers/theme_provider.dart';
 import '../../../../shared/widgets/month_selector.dart';
 import '../../../../shared/widgets/transaction_tile.dart';
 import '../view_models/dashboard_notifier.dart';
@@ -27,6 +28,7 @@ class DashboardScreen extends ConsumerWidget {
     final selectedMonth = ref.watch(globalMonthProvider);
     final monthNotifier = ref.read(globalMonthProvider.notifier);
     final currency = ref.watch(selectedCurrencyProvider);
+    final appearance = ref.watch(appearancePreferencesProvider);
 
     final summary = dashboardState.summary;
 
@@ -34,7 +36,8 @@ class DashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
-          if (CaptureConstants.isEnabled && summary.autoCaptureEnabled)
+          if (CaptureConstants.isEnabled &&
+              (summary.autoCaptureEnabled || summary.pendingCaptureCount > 0))
             IconButton(
               tooltip: 'Capture Inbox',
               icon: Badge(
@@ -82,10 +85,39 @@ class DashboardScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (!appearance.hasAnyDashboardSection)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.dashboard_customize_outlined,
+                                  size: 36,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'All dashboard sections are hidden',
+                                  style: theme.textTheme.titleMedium,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Enable cards and charts in Settings → Appearance.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
                       // Friendly Greeting Header
-                      _StaggeredDashboardSection(
-                        index: 0,
-                        child: Row(
+                      if (appearance.showDashboardHeader) ...[
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Column(
@@ -112,23 +144,24 @@ class DashboardScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 14),
+                        const SizedBox(height: 14),
+                      ],
 
                       // Financial Overview Cards (Net Balance + Blush Expense & Mint Income)
-                      _StaggeredDashboardSection(
-                        index: 1,
-                        child: SummaryCards(
+                      if (appearance.hasAnyDashboardSummaryCard) ...[
+                        SummaryCards(
                           totalIncomeCents: summary.totalIncomeCents,
                           totalExpenseCents: summary.totalExpenseCents,
                           netBalanceCents: summary.netBalanceCents,
+                          showNetBalance: appearance.showDashboardNetBalance,
+                          showExpense: appearance.showDashboardExpense,
+                          showIncome: appearance.showDashboardIncome,
                         ),
-                      ),
-                      const SizedBox(height: 20),
+                        const SizedBox(height: 20),
+                      ],
 
-                      _StaggeredDashboardSection(
-                        index: 2,
-                        child: SpendingOverviewCard(
+                      if (appearance.showDashboardSpendingChart) ...[
+                        SpendingOverviewCard(
                           spendings: summary.categorySpendings,
                           totalExpenseCents: summary.totalExpenseCents,
                           onDetails: () {
@@ -141,50 +174,50 @@ class DashboardScreen extends ConsumerWidget {
                             );
                           },
                         ),
-                      ),
-                      const SizedBox(height: 20),
+                        const SizedBox(height: 20),
+                      ],
 
-                      _StaggeredDashboardSection(
-                        index: 3,
-                        child: Column(
+                      if (appearance.hasAnyDashboardQuickAccess) ...[
+                        Column(
                           children: [
-                            Card(
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                leading: const Icon(Icons.pie_chart_outline),
-                                title: const Text('Budgets'),
-                                subtitle: Text(
-                                  'Monthly limit: ${CurrencyFormatter.formatCents(summary.totalBudgetedCents, currency)}',
+                            if (appearance.showDashboardBudgets)
+                              Card(
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: const Icon(Icons.pie_chart_outline),
+                                  title: const Text('Budgets'),
+                                  subtitle: Text(
+                                    'Monthly limit: ${CurrencyFormatter.formatCents(summary.totalBudgetedCents, currency)}',
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => Navigator.of(
+                                    context,
+                                  ).pushNamed<void>(AppRouteNames.budget),
                                 ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => Navigator.of(
-                                  context,
-                                ).pushNamed<void>(AppRouteNames.budget),
                               ),
-                            ),
-                            Card(
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                leading: const Icon(Icons.category_outlined),
-                                title: const Text('Categories'),
-                                subtitle: Text(
-                                  '${summary.expenseCategoryCount} expense categories ? ${summary.incomeCategoryCount} income categories',
+                            if (appearance.showDashboardCategories)
+                              Card(
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: const Icon(Icons.category_outlined),
+                                  title: const Text('Categories'),
+                                  subtitle: Text(
+                                    '${summary.expenseCategoryCount} expense categories • ${summary.incomeCategoryCount} income categories',
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => Navigator.of(
+                                    context,
+                                  ).pushNamed<void>(AppRouteNames.categories),
                                 ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => Navigator.of(
-                                  context,
-                                ).pushNamed<void>(AppRouteNames.categories),
                               ),
-                            ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 24),
+                        const SizedBox(height: 24),
+                      ],
 
-                      // Recent Transactions Header
-                      _StaggeredDashboardSection(
-                        index: 4,
-                        child: Row(
+                      if (appearance.showDashboardRecentTransactions) ...[
+                        // Recent Transactions Header
+                        Row(
                           children: [
                             Expanded(
                               child: Text(
@@ -208,14 +241,11 @@ class DashboardScreen extends ConsumerWidget {
                               ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 10),
+                        const SizedBox(height: 10),
 
-                      // Recent Transactions List or Warm Empty State
-                      if (summary.recentTransactions.isEmpty) ...[
-                        _StaggeredDashboardSection(
-                          index: 5,
-                          child: Container(
+                        // Recent Transactions List or Warm Empty State
+                        if (summary.recentTransactions.isEmpty) ...[
+                          Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(
                               vertical: 32,
@@ -272,11 +302,8 @@ class DashboardScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                        ),
-                      ] else ...[
-                        _StaggeredDashboardSection(
-                          index: 5,
-                          child: ListView.separated(
+                        ] else ...[
+                          ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: summary.recentTransactions.length,
@@ -297,67 +324,13 @@ class DashboardScreen extends ConsumerWidget {
                               );
                             },
                           ),
-                        ),
+                        ],
                       ],
                     ],
                   ),
                 ),
                 ),
               ),
-    );
-  }
-}
-
-class _StaggeredDashboardSection extends StatefulWidget {
-  final int index;
-  final Widget child;
-
-  const _StaggeredDashboardSection({required this.index, required this.child});
-
-  @override
-  State<_StaggeredDashboardSection> createState() =>
-      _StaggeredDashboardSectionState();
-}
-
-class _StaggeredDashboardSectionState extends State<_StaggeredDashboardSection>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _opacity;
-  late final Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 480),
-    );
-    final curved = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-    _opacity = curved;
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.045),
-      end: Offset.zero,
-    ).animate(curved);
-
-    Future<void>.delayed(Duration(milliseconds: widget.index * 75), () {
-      if (mounted) _controller.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }

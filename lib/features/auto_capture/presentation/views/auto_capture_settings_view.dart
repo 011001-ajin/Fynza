@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
+import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/app_alert_provider.dart';
 import '../../domain/models/capture_status.dart';
 import '../view_models/auto_capture_settings_view_model.dart';
@@ -46,18 +47,18 @@ class _AutoCaptureSettingsViewState
     final viewModel = ref.read(autoCaptureSettingsViewModelProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Auto-Capture SMS')),
+      appBar: AppBar(title: const Text('Auto-Capture')),
       body: FadingScrollBoundary(
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             _buildStatusCard(context, state, viewModel),
             const SizedBox(height: 16),
             SwitchListTile(
               title: const Text('Enable Auto-Capture'),
               subtitle: const Text(
-                'Detect bank SMS notifications on this device',
+                'Detect bank SMS & payment notifications on this device',
               ),
               value: state.isMasterEnabled,
               onChanged: (val) => viewModel.setMasterEnabled(val),
@@ -101,6 +102,19 @@ class _AutoCaptureSettingsViewState
             ),
             const Divider(),
             const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.inbox_outlined),
+              title: const Text('Capture Inbox'),
+              subtitle: Text(
+                state.pendingCount > 0
+                    ? '${state.pendingCount} pending for review'
+                    : 'Review captured or auto-added transactions',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).pushNamed<void>(AppRouteNames.captureInbox);
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.science_outlined),
               title: const Text('Test with a pasted message'),
@@ -155,6 +169,7 @@ class _AutoCaptureSettingsViewState
             const Divider(),
             const SizedBox(height: 8),
             ListTile(
+              enabled: !state.isLoading,
               leading: Icon(
                 Icons.delete_forever,
                 color: theme.colorScheme.error,
@@ -164,7 +179,16 @@ class _AutoCaptureSettingsViewState
                 style: TextStyle(color: theme.colorScheme.error),
               ),
               subtitle: const Text('Removes all inbox items and logs'),
-              onTap: () => _showDeleteConfirmDialog(context, viewModel),
+              trailing: state.isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+              onTap: state.isLoading
+                  ? null
+                  : () => _showDeleteConfirmDialog(context, viewModel),
             ),
           ],
         ),
@@ -195,13 +219,13 @@ class _AutoCaptureSettingsViewState
       statusColor = theme.colorScheme.error;
       statusIcon = Icons.warning_amber_rounded;
       statusDesc =
-          'Notification access is required to read bank SMS notifications.';
+          'Notification access is required to read bank SMS and payment notifications.';
     } else {
       statusText = 'Active';
       statusColor = theme.colorScheme.primary;
       statusIcon = Icons.check_circle_outline;
       statusDesc =
-          'Listening for bank SMS notifications from default SMS apps.';
+          'Listening for bank SMS and supported payment notifications.';
     }
 
     return Card(
@@ -252,7 +276,7 @@ class _AutoCaptureSettingsViewState
       builder: (ctx) => AlertDialog(
         title: const Text('Notification Access'),
         content: const Text(
-          'Fynza only reads notifications from SMS apps when they contain transaction keywords (INR / Rs). '
+          'Fynza only reads notifications from SMS and supported payment apps when they contain transaction keywords (INR / Rs). '
           'Your messages are processed purely on this device and are never uploaded or stored raw.\n\n'
           'Android may show a general system warning about reading all notifications. You can revoke access at any time in system settings.',
         ),

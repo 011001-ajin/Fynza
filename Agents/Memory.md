@@ -116,6 +116,21 @@ Architecture rules currently applied:
 - Formatted amounts use Indian grouping for INR (for example, `₹ 12,34,56,789.00`) and international thousands separators for other preset and custom currencies (for example, `$ 123,456.78`), with a space after the currency symbol.
 - Settings uses an expandable Currency section: it expands when tapped and collapses after a selection.
 
+### Appearance (Theme, Style, Font & Layout Customization)
+
+- Located directly below Currency in Settings (`SettingsScreen`).
+- **Theme Mode:** Supports `System`, `Light`, and `Dark` (`AppThemeMode`) via `FluidSegmentedControl<AppThemeMode>`.
+- **Style & Colors (`AppThemeStyle`, `DynamicColorPlugin.kt`, `DynamicColorService`):**
+  - Defaults to `Honey Amber` (`#F6A63C` / `#FDF8F3` light / `#191715` dark) and offers 8 coordinated Material 3 preset palettes (`Honey Amber`, `Terracotta`, `Sage Green`, `Sea Glass`, `Denim Blue`, `Soft Lavender`, `Rose Quartz`, `Warm Cocoa`).
+  - Supports **Dynamic color** from the user's device wallpaper via native Android `MethodChannel("io.fynza.app/dynamic_color")`: reads `android.R.color.system_accent1_500` and `system_neutral1_10` / `system_neutral1_900` on Android 12+ (API 31+), falls back to `WallpaperManager.getWallpaperColors(FLAG_SYSTEM)` on Android 8.1–11 (API 27–30), preloads in `main.dart`, and refreshes on app resume in `MainScaffold`.
+  - All palettes build harmonized light/dark schemes via `AppTheme.buildLightTheme` / `AppTheme.buildDarkTheme`.
+- **Font & Typography (`AppFontOption`, `AppFontWeightOption`, `CustomFontService`):**
+  - Built-in font options: `Google Sans` (bundled default), `System Default`, `Serif`, and `Monospace`.
+  - **Custom Device Font:** Imports `.ttf` / `.otf` files offline via `FilePicker`, copies the font to app-private `custom_fonts/`, loads it dynamically via `FontLoader` (with unique timestamped family names so swapping fonts updates live), and reloads on app startup in `main.dart`.
+  - **Font Attributes:** Live preview plus sliders/controls for font size scale (`85%`–`130%` via `MediaQuery.textScaler`), font weight (`Light`, `Regular`, `Medium`, `Bold`), line height (`0.85x`–`1.40x`), and letter spacing (`-0.5`–`+1.0`), with a `Reset font` action.
+- **Dashboard & Stats Visibility (`AppearancePreferences`):** Expandable **Dashboard layout** (8 toggles: overview header, net balance card, expense card, income card, spending overview chart, budgets shortcut, categories shortcut, recent transactions) and **Stats & charts** (11 toggles: income, expenses, net, and transactions metrics plus daily spending heatmap, monthly cash flow, expense trend, category breakdown, weekday radar, daily spend scatter, and budget utilization charts), with per-card `Show all` and a full `Reset appearance` action.
+- Persisted in `SharedPreferences` via `ThemeService` (`app_theme_mode`, `app_appearance_preferences`), exposed through `ThemeRepository` / `ThemeRepositoryImpl`, `themeModeProvider`, and `appearancePreferencesProvider`, and consumed by `FynzaApp`, `DashboardScreen`, and `StatisticsScreen`.
+
 ### Shared month selection
 
 - `lib/shared/providers/global_month_provider.dart` is the single source of truth for the selected month.
@@ -147,8 +162,8 @@ Architecture rules currently applied:
 - **Native Android Listener (`SmsNotificationListenerService.kt`)**:
   - Registered in `AndroidManifest.xml` with `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`.
   - Filters out grouped summaries (`FLAG_GROUP_SUMMARY`) to prevent duplicates.
-  - Verifies package matches default SMS app, messaging packages, or supported payment/banking apps (`KNOWN_PAYMENT_PACKAGES`: GPay, PhonePe, Paytm, BHIM, CRED, Amazon Pay, Samsung Pay, HDFC, ICICI, SBI YONO, Axis, Kotak 811, etc.).
-  - Runs a fast regex pre-filter for Indian currency tokens (`Rs`, `INR`, `₹`) before enqueueing.
+  - Verifies package matches default SMS app, messaging packages, or supported payment/banking apps (`KNOWN_PAYMENT_PACKAGES`: GPay, PhonePe, Paytm, BHIM, CRED, Amazon Pay, Samsung Pay, HDFC, ICICI, SBI YONO, Axis, Kotak 811, etc., matched case-insensitively in both Kotlin and `CaptureConstants`).
+  - Extracts text across `EXTRA_BIG_TEXT`, `EXTRA_TEXT`, `EXTRA_MESSAGES`, and `EXTRA_TEXT_LINES` (`InboxStyle`), and includes payment-app `EXTRA_TITLE` when the amount appears in the title; runs a fast regex pre-filter for Indian currency tokens (`Rs`, `INR`, `₹`) before enqueueing.
   - Rebinds automatically on disconnection via `requestRebind(ComponentName(...))`.
 - **Thread-Safe Native Queue (`AutoCaptureQueue.kt`)**:
   - Bounded JSON queue (up to 500 entries) in app-private storage (`autocapture_queue.json`).
@@ -156,7 +171,7 @@ Architecture rules currently applied:
 - **Platform Channel (`AutoCapturePlugin.kt` & `NotificationCaptureService.dart`)**:
   - Communicates via `MethodChannel("io.fynza.app/auto_capture")`.
   - Exposes `drainQueue`, `isNotificationListenerGranted`, and `openNotificationListenerSettings`.
-  - Periodically drained via `Workmanager` (`auto_capture_periodic_drain`) and catch-up drained on app launch in `MainScaffold`.
+  - Periodically drained via `Workmanager` (`auto_capture_periodic`), catch-up drained on app launch and app resume in `MainScaffold` via `AppStartupCoordinator`, and drained when enabling the master toggle or resuming `CaptureInboxView`.
 - **Pure Dart Parser (`SmsTransactionParser.dart` & `ParserRules.dart`)**:
   - Extracts amount directly to integer cents with exact arithmetic (zero floating-point math).
   - Determines transaction type (`expense`/`income`), counterparty/merchant, account last 4, reference number.
@@ -182,6 +197,8 @@ Architecture rules currently applied:
   - The native listener records whether a notification came from the device's default SMS app, allowing valid notifications from unlisted SMS packages through the Dart source gate.
   - Automatic transaction creation checks the dedupe key and inserts the transaction and capture record in one database transaction, preventing replayed notifications from creating duplicate transactions.
   - Capture review opens the transaction form prefilled with the parsed income/expense type; category options are filtered by that type, switching types clears the previous category, and mismatched remembered or submitted categories are rejected.
+  - `CaptureInboxView` observes app resume (`WidgetsBindingObserver`) to refresh permission status and drain the queue after returning from system settings, routes **Add** via `pushNamed<void>` matching `AppRouteFactory`, displays a disabled-state banner with an inline **Enable** action when the master toggle is off, provides refresh loading/alert feedback, and uses overflow-safe `Wrap` / card layouts.
+  - `AutoCaptureSettingsView` links directly to `CaptureInboxView` with live pending count, `ParserPlaygroundView` prompts to enable Auto-Capture before adding a test message when turned off, and Dashboard/Transactions keep the inbox button visible whenever pending items exist.
   - Per-notification ingestion and queue/scheduler failures emit diagnostics without logging captured message text.
 
 ## Application Branding & Package Information
@@ -221,7 +238,8 @@ Architecture rules currently applied:
 - **Drift Database**: Schema v5 with `MigrationStrategy(onUpgrade: ...)` preserving existing data and migrating already-saved legacy category palette colors; DAOs are feature-scoped; all UI data binding uses reactive `.watch()` streams.
 - **Material 3 UI**:
   - Centralized warm amber-seeded light/dark schemes via `AppTheme`, using bundled Google Sans typography.
-  - Shared controls use Material components and theme roles; decorative blur, press-scale effects, and custom segmented/progress animations have been removed. The intentional vertical scroll edge fade is handled by `FadingScrollBoundary`.
+  - Shared controls use Material components, theme roles, and standard Material curves (`Curves.easeOutCubic` / `Curves.easeInOut`); decorative blur, staggered Dashboard entrance animations, press-scale effects, and custom segmented/progress/spring animations have been removed. The intentional vertical scroll edge fade is handled by `FadingScrollBoundary`.
+  - `MainScaffold` routes new-transaction creation through `AppRouteNames.transactionForm` rather than importing `TransactionFormScreen` directly.
   - AppBars remain visually stable while scrolling because scrolled-under elevation is disabled and surface tinting is transparent in both themes.
   - Navigation adapts between `NavigationBar` and `NavigationRail` at 600dp.
 - **Dashboard & Navigation**:
@@ -242,4 +260,4 @@ flutter test
 flutter build apk --release
 ```
 
-*Status: `flutter analyze --fatal-infos` and the full `flutter test` suite pass; `flutter build apk --debug` succeeds after the Stats screen and charts were added.*
+*Status: `flutter analyze --fatal-infos` and the full `flutter test` suite (138 tests) pass after adding Appearance theme and Dashboard/Stats customization options; `flutter build apk --debug` succeeded after the native Kotlin listener update.*

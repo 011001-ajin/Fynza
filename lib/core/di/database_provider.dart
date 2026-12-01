@@ -18,6 +18,9 @@ import '../../features/backup/data/repositories/backup_workflow_repository_impl.
 import '../../features/backup/domain/repositories/backup_repository.dart';
 import '../../features/backup/domain/repositories/backup_workflow_repository.dart';
 import '../services/currency_service.dart';
+import '../services/custom_font_service.dart';
+import '../services/dynamic_color_service.dart';
+import '../services/theme_service.dart';
 import '../services/app_startup_coordinator.dart';
 import '../../features/categories/data/services/category_dao.dart';
 import '../../features/categories/data/repositories/category_repository_impl.dart';
@@ -32,6 +35,8 @@ import '../../data/repositories/transaction_list_repository_impl.dart';
 import '../../shared/domain/repositories/transaction_list_repository.dart';
 import '../../data/repositories/currency_repository_impl.dart';
 import '../../shared/domain/repositories/currency_repository.dart';
+import '../../data/repositories/theme_repository_impl.dart';
+import '../../shared/domain/repositories/theme_repository.dart';
 import '../../features/transactions/data/services/transaction_dao.dart';
 import '../../features/transactions/data/repositories/transaction_repository_impl.dart';
 import '../../features/transactions/domain/repositories/transaction_repository.dart';
@@ -88,6 +93,14 @@ final backupRepositoryProvider = Provider<BackupRepository>((ref) {
 
 final currencyRepositoryProvider = Provider<CurrencyRepository>((ref) {
   return CurrencyRepositoryImpl(ref.watch(currencyServiceProvider));
+});
+
+final themeRepositoryProvider = Provider<ThemeRepository>((ref) {
+  return ThemeRepositoryImpl(
+    ref.watch(themeServiceProvider),
+    ref.watch(customFontServiceProvider),
+    ref.watch(dynamicColorServiceProvider),
+  );
 });
 
 final backupPreferencesServiceProvider = Provider<BackupPreferencesService>((

@@ -11,12 +11,18 @@ class SummaryCards extends ConsumerWidget {
   final int totalIncomeCents;
   final int totalExpenseCents;
   final int netBalanceCents;
+  final bool showNetBalance;
+  final bool showExpense;
+  final bool showIncome;
 
   const SummaryCards({
     super.key,
     required this.totalIncomeCents,
     required this.totalExpenseCents,
     required this.netBalanceCents,
+    this.showNetBalance = true,
+    this.showExpense = true,
+    this.showIncome = true,
   });
 
   @override
@@ -41,153 +47,157 @@ class SummaryCards extends ConsumerWidget {
 
     return Column(
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.account_balance_wallet_outlined,
-                      color: theme.colorScheme.primary,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Net balance',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+        if (showNetBalance)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: theme.colorScheme.primary,
+                        size: 20,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  CurrencyFormatter.formatCents(netBalanceCents, currency),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: isDark
-                        ? theme.colorScheme.onSurface
-                        : AppTheme.textCharcoal,
-                    letterSpacing: -0.8,
+                      const SizedBox(width: 8),
+                      Text(
+                        'Net balance',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    CurrencyFormatter.formatCents(netBalanceCents, currency),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: isDark
+                          ? theme.colorScheme.onSurface
+                          : AppTheme.textCharcoal,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-
-        Row(
-          children: [
-            // Expense Card (Soft Rose Blush)
-            Expanded(
-              child: Card(
-                color: expenseCardBg,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+        if (showNetBalance && (showExpense || showIncome))
+          const SizedBox(height: 12),
+        if (showExpense || showIncome)
+          Row(
+            children: [
+              // Expense Card (Soft Rose Blush)
+              if (showExpense)
+                Expanded(
+                  child: Card(
+                    color: expenseCardBg,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: expenseTextColor.withValues(
-                                alpha: isDark ? 0.22 : 0.12,
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: expenseTextColor.withValues(
+                                    alpha: isDark ? 0.22 : 0.12,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.arrow_upward_rounded,
+                                  color: expenseTextColor,
+                                  size: 15,
+                                ),
                               ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.arrow_upward_rounded,
-                              color: expenseTextColor,
-                              size: 15,
-                            ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Expense',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: expenseTextColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(height: 12),
                           Text(
-                            'Expense',
-                            style: theme.textTheme.labelMedium?.copyWith(
+                            '-${CurrencyFormatter.formatCents(totalExpenseCents, currency)}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                               color: expenseTextColor,
-                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.4,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '-${CurrencyFormatter.formatCents(totalExpenseCents, currency)}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: expenseTextColor,
-                          letterSpacing: -0.4,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
+              if (showExpense && showIncome) const SizedBox(width: 12),
 
-            // Income Card (Matcha Mint)
-            Expanded(
-              child: Card(
-                color: incomeCardBg,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+              // Income Card (Matcha Mint)
+              if (showIncome)
+                Expanded(
+                  child: Card(
+                    color: incomeCardBg,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: incomeTextColor.withValues(
-                                alpha: isDark ? 0.22 : 0.14,
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: incomeTextColor.withValues(
+                                    alpha: isDark ? 0.22 : 0.14,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.arrow_downward_rounded,
+                                  color: incomeTextColor,
+                                  size: 15,
+                                ),
                               ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.arrow_downward_rounded,
-                              color: incomeTextColor,
-                              size: 15,
-                            ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Income',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: incomeTextColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(height: 12),
                           Text(
-                            'Income',
-                            style: theme.textTheme.labelMedium?.copyWith(
+                            '+${CurrencyFormatter.formatCents(totalIncomeCents, currency)}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                               color: incomeTextColor,
-                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.4,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '+${CurrencyFormatter.formatCents(totalIncomeCents, currency)}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: incomeTextColor,
-                          letterSpacing: -0.4,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
       ],
     );
   }

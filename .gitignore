@@ -51,6 +51,12 @@ build/
 # Coverage reports
 coverage/
 
+# Local/manual testing and agent workspace files
+/Agents/
+/tool/
+/fynza manual test.txt
+/analyze-output.txt
+
 # Symbolication / obfuscation files (optional)
 app.*.symbols
 app.*.map.json

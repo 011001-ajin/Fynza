@@ -2,6 +2,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:fynza/features/statistics/domain/models/statistics_summary.dart';
 import 'package:fynza/features/statistics/presentation/widgets/statistics_chart_cards.dart';
 import 'package:fynza/features/transactions/domain/models/transaction.dart';
+import 'package:fynza/core/theme/app_theme.dart';
+import 'package:fynza/core/theme/chart_color_palette.dart';
+import 'package:fynza/shared/models/app_theme_style.dart';
 import 'package:fynza/shared/models/app_currency.dart';
 import 'package:fynza/shared/models/category.dart';
 import 'package:fynza/shared/models/transaction_type.dart';
@@ -52,9 +55,11 @@ void main() {
         ),
       ],
     );
+    final theme = AppTheme.buildLightTheme(style: AppThemeStyle.teal);
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         home: Scaffold(
           body: SingleChildScrollView(
             child: Column(
@@ -117,6 +122,29 @@ void main() {
     expect(find.byType(RadarChart), findsOneWidget);
     expect(find.byType(ScatterChart), findsOneWidget);
     expect(find.text('No expenses recorded this year'), findsNothing);
+
+    final cashFlowChart = tester.widget<BarChart>(find.byType(BarChart));
+    expect(
+      cashFlowChart.data.barGroups.first.barRods[0].color,
+      theme.colorScheme.tertiary,
+    );
+    expect(
+      cashFlowChart.data.barGroups.first.barRods[1].color,
+      theme.colorScheme.primary,
+    );
+    expect(
+      tester
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .lineBarsData
+          .single
+          .color,
+      theme.colorScheme.primary,
+    );
+    expect(
+      tester.widget<PieChart>(find.byType(PieChart)).data.sections.single.color,
+      ChartColorPalette.categoryColor(food.color, theme),
+    );
   });
 }
 

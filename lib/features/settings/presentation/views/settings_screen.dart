@@ -31,6 +31,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isStyleExpanded = false;
   bool _isFontExpanded = false;
   bool _isDashboardExpanded = false;
+  bool _isNavigationExpanded = false;
   bool _isScreenLayoutsExpanded = false;
   bool _isStatsExpanded = false;
   bool _isPickingFont = false;
@@ -67,6 +68,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final dynamicPaletteNotifier = ref.read(
       dynamicColorPaletteProvider.notifier,
     );
+
+    void updateDestinationAccess({
+      required bool value,
+      required bool fromDashboard,
+      required bool Function(AppearancePreferences) dashboardValue,
+      required bool Function(AppearancePreferences) navigationValue,
+      required AppearancePreferences Function(AppearancePreferences, bool, bool)
+      update,
+    }) {
+      appearanceNotifier.update((current) {
+        final dashboardEnabled = dashboardValue(current);
+        final navigationEnabled = navigationValue(current);
+        final otherAccessEnabled = fromDashboard
+            ? navigationEnabled
+            : dashboardEnabled;
+
+        if (!value && !otherAccessEnabled) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Keep this destination available on Dashboard or in navigation.',
+              ),
+            ),
+          );
+          return current;
+        }
+
+        final showOnDashboard = fromDashboard
+            ? value
+            : dashboardEnabled && !value;
+        final showInNavigation = fromDashboard
+            ? navigationEnabled && !value
+            : value;
+        return update(current, showOnDashboard, showInNavigation);
+      });
+    }
 
     // Effective display values — use custom details when 'Other' is active
     final badgeSymbol =
@@ -416,6 +453,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   showDashboardBudgets: true,
                   showDashboardCategories: true,
                   showDashboardRecentTransactions: true,
+                  showDashboardTransactionsShortcut: true,
+                  showDashboardStatsShortcut: true,
+                  showBudgetNavigationShortcut: false,
+                  showCategoryNavigationShortcut: false,
+                  showTransactionsNavigationShortcut: false,
+                  showStatsNavigationShortcut: false,
                 ),
               ),
               groups: [
@@ -468,20 +511,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     _VisibilityOption(
                       title: 'Budgets shortcut',
-                      subtitle: 'Quick access to monthly budgets',
+                      subtitle: 'Show on Dashboard; removes its navigation tab',
                       icon: Icons.pie_chart_outline,
                       value: appearance.showDashboardBudgets,
-                      onChanged: (v) => appearanceNotifier.update(
-                        (c) => c.copyWith(showDashboardBudgets: v),
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: true,
+                        dashboardValue: (current) =>
+                            current.showDashboardBudgets,
+                        navigationValue: (current) =>
+                            current.showBudgetNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardBudgets: dashboard,
+                              showBudgetNavigationShortcut: navigation,
+                            ),
                       ),
                     ),
                     _VisibilityOption(
                       title: 'Categories shortcut',
-                      subtitle: 'Quick access to manage categories',
+                      subtitle: 'Show on Dashboard; removes its navigation tab',
                       icon: Icons.category_outlined,
                       value: appearance.showDashboardCategories,
-                      onChanged: (v) => appearanceNotifier.update(
-                        (c) => c.copyWith(showDashboardCategories: v),
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: true,
+                        dashboardValue: (current) =>
+                            current.showDashboardCategories,
+                        navigationValue: (current) =>
+                            current.showCategoryNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardCategories: dashboard,
+                              showCategoryNavigationShortcut: navigation,
+                            ),
                       ),
                     ),
                     _VisibilityOption(
@@ -491,6 +554,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: appearance.showDashboardRecentTransactions,
                       onChanged: (v) => appearanceNotifier.update(
                         (c) => c.copyWith(showDashboardRecentTransactions: v),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Transactions shortcut',
+                      subtitle: 'Show on Dashboard; removes its navigation tab',
+                      icon: Icons.receipt_long_outlined,
+                      value: appearance.showDashboardTransactionsShortcut,
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: true,
+                        dashboardValue: (current) =>
+                            current.showDashboardTransactionsShortcut,
+                        navigationValue: (current) =>
+                            current.showTransactionsNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardTransactionsShortcut: dashboard,
+                              showTransactionsNavigationShortcut: navigation,
+                            ),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Stats shortcut',
+                      subtitle: 'Show on Dashboard; removes its navigation tab',
+                      icon: Icons.insights_outlined,
+                      value: appearance.showDashboardStatsShortcut,
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: true,
+                        dashboardValue: (current) =>
+                            current.showDashboardStatsShortcut,
+                        navigationValue: (current) =>
+                            current.showStatsNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardStatsShortcut: dashboard,
+                              showStatsNavigationShortcut: navigation,
+                            ),
                       ),
                     ),
                   ],
@@ -505,6 +606,121 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
               ),
+            ),
+            _ExpandableVisibilityCard(
+              icon: Icons.navigation_outlined,
+              title: 'App navigation',
+              subtitle:
+                  'Choose which tabs appear; each destination stays accessible on Dashboard or in navigation',
+              badgeLabel:
+                  '${appearance.navigationShortcutCount}/${AppearancePreferences.navigationShortcutOptionCount}',
+              isExpanded: _isNavigationExpanded,
+              onToggleExpanded: () {
+                setState(() {
+                  _isNavigationExpanded = !_isNavigationExpanded;
+                });
+              },
+              showResetAction:
+                  appearance.navigationShortcutCount <
+                  AppearancePreferences.navigationShortcutOptionCount,
+              onShowAll: () => appearanceNotifier.update(
+                (current) => current.copyWith(
+                  showBudgetNavigationShortcut: true,
+                  showCategoryNavigationShortcut: true,
+                  showTransactionsNavigationShortcut: true,
+                  showStatsNavigationShortcut: true,
+                  showDashboardBudgets: false,
+                  showDashboardCategories: false,
+                  showDashboardTransactionsShortcut: false,
+                  showDashboardStatsShortcut: false,
+                ),
+              ),
+              groups: [
+                _VisibilityGroup(
+                  options: [
+                    _VisibilityOption(
+                      title: 'Transactions navigation tab',
+                      subtitle:
+                          'Show in app navigation; removes its Dashboard shortcut',
+                      icon: Icons.receipt_long_outlined,
+                      value: appearance.showTransactionsNavigationShortcut,
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: false,
+                        dashboardValue: (current) =>
+                            current.showDashboardTransactionsShortcut,
+                        navigationValue: (current) =>
+                            current.showTransactionsNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardTransactionsShortcut: dashboard,
+                              showTransactionsNavigationShortcut: navigation,
+                            ),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Stats navigation tab',
+                      subtitle:
+                          'Show in app navigation; removes its Dashboard shortcut',
+                      icon: Icons.insights_outlined,
+                      value: appearance.showStatsNavigationShortcut,
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: false,
+                        dashboardValue: (current) =>
+                            current.showDashboardStatsShortcut,
+                        navigationValue: (current) =>
+                            current.showStatsNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardStatsShortcut: dashboard,
+                              showStatsNavigationShortcut: navigation,
+                            ),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Budget navigation tab',
+                      subtitle:
+                          'Show in app navigation; removes its Dashboard shortcut',
+                      icon: Icons.pie_chart_outline,
+                      value: appearance.showBudgetNavigationShortcut,
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: false,
+                        dashboardValue: (current) =>
+                            current.showDashboardBudgets,
+                        navigationValue: (current) =>
+                            current.showBudgetNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardBudgets: dashboard,
+                              showBudgetNavigationShortcut: navigation,
+                            ),
+                      ),
+                    ),
+                    _VisibilityOption(
+                      title: 'Category navigation tab',
+                      subtitle:
+                          'Show in app navigation; removes its Dashboard shortcut',
+                      icon: Icons.category_outlined,
+                      value: appearance.showCategoryNavigationShortcut,
+                      onChanged: (value) => updateDestinationAccess(
+                        value: value,
+                        fromDashboard: false,
+                        dashboardValue: (current) =>
+                            current.showDashboardCategories,
+                        navigationValue: (current) =>
+                            current.showCategoryNavigationShortcut,
+                        update: (current, dashboard, navigation) =>
+                            current.copyWith(
+                              showDashboardCategories: dashboard,
+                              showCategoryNavigationShortcut: navigation,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             _LayoutCustomizationCard(
               badgeLabel:
@@ -1136,118 +1352,118 @@ class _ExpandableVisibilityCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onToggleExpanded,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, color: theme.colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badgeLabel,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-                alignment: Alignment.topCenter,
-                child: isExpanded
-                    ? Column(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: onToggleExpanded,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(icon, color: theme.colorScheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SizedBox(height: 12),
-                          if (showResetAction)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: onShowAll,
-                                child: const Text('Show all'),
+                          Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badgeLabel,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: isExpanded
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 12),
+                        if (showResetAction)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: onShowAll,
+                              child: const Text('Show all'),
+                            ),
+                          ),
+                        for (final group in groups) ...[
+                          if (group.heading != null) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8, bottom: 4),
+                              child: Text(
+                                group.heading!,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          for (final group in groups) ...[
-                            if (group.heading != null) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 8,
-                                  bottom: 4,
-                                ),
-                                child: Text(
-                                  group.heading!,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            for (final option in group.options)
-                              SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                secondary: Icon(
-                                  option.icon,
-                                  size: 20,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                title: Text(option.title),
-                                subtitle: Text(option.subtitle),
-                                value: option.value,
-                                onChanged: option.onChanged,
-                              ),
                           ],
-                          ?footer,
+                          for (final option in group.options)
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              secondary: Icon(
+                                option.icon,
+                                size: 20,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              title: Text(option.title),
+                              subtitle: Text(option.subtitle),
+                              value: option.value,
+                              onChanged: option.onChanged,
+                            ),
                         ],
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
+                        ?footer,
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
         ),
       ),
     );

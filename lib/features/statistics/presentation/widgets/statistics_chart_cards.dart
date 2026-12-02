@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/chart_color_palette.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/app_currency.dart';
 import '../../../../shared/models/budget_overview.dart';
@@ -23,7 +23,7 @@ class StatisticsHeatmapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = AppTheme.expenseAmountColor(theme.brightness);
+    final color = theme.colorScheme.primary;
     final maxExpense = summary.dailySpending.fold<int>(
       0,
       (maximum, day) => math.max(maximum, day.expenseCents),
@@ -248,6 +248,8 @@ class MonthlyCashFlowChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final incomeColor = theme.colorScheme.tertiary;
+    final expenseColor = theme.colorScheme.primary;
     final maxValue = _maxOf([
       ...summary.monthlyIncomeCents,
       ...summary.monthlyExpenseCents,
@@ -276,13 +278,13 @@ class MonthlyCashFlowChartCard extends StatelessWidget {
                         barRods: [
                           BarChartRodData(
                             toY: summary.monthlyIncomeCents[month].toDouble(),
-                            color: AppTheme.incomeAmountColor(theme.brightness),
+                            color: incomeColor,
                             width: 7,
                             borderRadius: BorderRadius.circular(3),
                           ),
                           BarChartRodData(
                             toY: summary.monthlyExpenseCents[month].toDouble(),
-                            color: AppTheme.expenseAmountColor(theme.brightness),
+                            color: expenseColor,
                             width: 7,
                             borderRadius: BorderRadius.circular(3),
                           ),
@@ -317,14 +319,8 @@ class MonthlyCashFlowChartCard extends StatelessWidget {
           const SizedBox(height: 8),
           _ChartLegend(
             items: [
-              _LegendEntry(
-                'Income',
-                AppTheme.incomeAmountColor(theme.brightness),
-              ),
-              _LegendEntry(
-                'Expenses',
-                AppTheme.expenseAmountColor(theme.brightness),
-              ),
+              _LegendEntry('Income', incomeColor),
+              _LegendEntry('Expenses', expenseColor),
             ],
           ),
         ],
@@ -347,7 +343,7 @@ class ExpenseTrendChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final maxValue = _maxOf(summary.monthlyExpenseCents);
-    final color = AppTheme.expenseAmountColor(theme.brightness);
+    final color = theme.colorScheme.primary;
 
     return _ChartCard(
       title: 'Expense trend',
@@ -452,7 +448,10 @@ class CategoryBreakdownChartCard extends StatelessWidget {
                             for (final item in spendings)
                               PieChartSectionData(
                                 value: item.totalCents.toDouble(),
-                                color: Color(item.category.color),
+                                color: ChartColorPalette.categoryColor(
+                                  item.category.color,
+                                  theme,
+                                ),
                                 title: '',
                                 radius: 25,
                               ),
@@ -470,9 +469,7 @@ class CategoryBreakdownChartCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: AppTheme.expenseAmountColor(
-                                theme.brightness,
-                              ),
+                              color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -488,6 +485,10 @@ class CategoryBreakdownChartCard extends StatelessWidget {
                     item: item,
                     totalCents: summary.expenseCents,
                     currency: currency,
+                    color: ChartColorPalette.categoryColor(
+                      item.category.color,
+                      theme,
+                    ),
                   ),
               ],
             ),
@@ -503,7 +504,7 @@ class WeekdayRadarChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = AppTheme.expenseAmountColor(theme.brightness);
+    final color = theme.colorScheme.primary;
     final maxValue = _maxOf(summary.averageExpenseByWeekdayCents);
 
     return _ChartCard(
@@ -576,7 +577,7 @@ class DailySpendScatterChartCard extends StatelessWidget {
       0,
       (maximum, day) => math.max(maximum, day.expenseCents),
     );
-    final color = AppTheme.expenseAmountColor(theme.brightness);
+    final color = theme.colorScheme.primary;
 
     return _ChartCard(
       title: 'Daily spending pattern',
@@ -674,9 +675,7 @@ class BudgetUtilizationChartCard extends StatelessWidget {
                                       currency,
                                     ),
                                     style: TextStyle(
-                                      color: AppTheme.expenseAmountColor(
-                                        theme.brightness,
-                                      ),
+                                      color: theme.colorScheme.primary,
                                     ),
                                   ),
                                   TextSpan(
@@ -696,12 +695,10 @@ class BudgetUtilizationChartCard extends StatelessWidget {
                         LinearProgressIndicator(
                           value: item.progress,
                           color: item.isOverBudget
-                              ? AppTheme.expenseAmountColor(theme.brightness)
+                              ? theme.colorScheme.error
                               : (item.progress >= 0.8
-                                    ? AppTheme.budgetWarningAccent
-                                    : AppTheme.incomeAmountColor(
-                                        theme.brightness,
-                                      )),
+                                    ? theme.colorScheme.tertiary
+                                    : theme.colorScheme.primary),
                           backgroundColor:
                               theme.colorScheme.surfaceContainerHighest,
                           minHeight: 8,
@@ -713,9 +710,7 @@ class BudgetUtilizationChartCard extends StatelessWidget {
                             child: Text(
                               'Over by ${CurrencyFormatter.formatCents(item.spentCents - item.budget.amountLimit, currency)}',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppTheme.expenseAmountColor(
-                                  theme.brightness,
-                                ),
+                                color: theme.colorScheme.error,
                               ),
                             ),
                           ),
@@ -789,11 +784,13 @@ class _CategoryLegendRow extends StatelessWidget {
   final CategorySpending item;
   final int totalCents;
   final AppCurrency currency;
+  final Color color;
 
   const _CategoryLegendRow({
     required this.item,
     required this.totalCents,
     required this.currency,
+    required this.color,
   });
 
   @override
@@ -808,10 +805,7 @@ class _CategoryLegendRow extends StatelessWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(
-              color: Color(item.category.color),
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -831,7 +825,7 @@ class _CategoryLegendRow extends StatelessWidget {
           Text(
             CurrencyFormatter.formatCents(item.totalCents, currency),
             style: theme.textTheme.labelMedium?.copyWith(
-              color: AppTheme.expenseAmountColor(theme.brightness),
+              color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,
             ),
           ),

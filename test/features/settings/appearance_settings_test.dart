@@ -215,6 +215,12 @@ void main() {
       lineHeightScale: 1.2,
       showDashboardNetBalance: false,
       showDashboardSpendingChart: false,
+      showDashboardTransactionsShortcut: true,
+      showDashboardStatsShortcut: true,
+      showBudgetNavigationShortcut: true,
+      showCategoryNavigationShortcut: true,
+      showTransactionsNavigationShortcut: false,
+      showStatsNavigationShortcut: false,
       dashboardChartOption: DashboardChartOption.budgetUtilization,
       showStatsHeatmap: false,
       showStatsRadarChart: false,
@@ -244,6 +250,12 @@ void main() {
         preferences.categoryGridColumns,
         AppearancePreferences.responsiveGridColumns,
       );
+      expect(preferences.showBudgetNavigationShortcut, isFalse);
+      expect(preferences.showCategoryNavigationShortcut, isFalse);
+      expect(preferences.showTransactionsNavigationShortcut, isTrue);
+      expect(preferences.showStatsNavigationShortcut, isTrue);
+      expect(preferences.showDashboardTransactionsShortcut, isFalse);
+      expect(preferences.showDashboardStatsShortcut, isFalse);
       expect(
         preferences
             .copyWith(budgetGridColumns: 1, categoryGridColumns: 8)
@@ -457,7 +469,15 @@ void main() {
       await tester.tap(find.text('Dashboard chart'));
       await _pumpUi(tester);
 
-      await tester.ensureVisible(find.text('Stats & charts'));
+      final settingsScrollable = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Stats & charts'),
+        250,
+        scrollable: settingsScrollable.first,
+      );
       await _pumpUi(tester);
       await tester.tap(find.text('Stats & charts'));
       await _pumpUi(tester);
@@ -467,7 +487,11 @@ void main() {
       await tester.tap(find.text('Income metric'));
       await _pumpUi(tester);
 
-      await tester.ensureVisible(find.text('Daily spending heatmap'));
+      await tester.scrollUntilVisible(
+        find.text('Daily spending heatmap'),
+        150,
+        scrollable: settingsScrollable.first,
+      );
       await _pumpUi(tester);
       await tester.tap(find.text('Daily spending heatmap'));
       await _pumpUi(tester);
@@ -509,10 +533,6 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await _pumpUi(tester);
-      final settingsScrollable = find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byType(Scrollable),
-      );
       await tester.drag(settingsScrollable.first, const Offset(0, 1200));
       await _pumpUi(tester);
       await tester.scrollUntilVisible(

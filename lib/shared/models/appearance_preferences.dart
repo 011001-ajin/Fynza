@@ -22,7 +22,8 @@ enum ScreenViewMode {
 
 /// Persisted visibility, color style, and typography settings for Fynza.
 class AppearancePreferences {
-  static const int dashboardOptionCount = 8;
+  static const int dashboardOptionCount = 10;
+  static const int navigationShortcutOptionCount = 4;
   static const int statsOptionCount = 11;
   static const int responsiveGridColumns = 0;
   static const List<int> gridColumnOptions = [responsiveGridColumns, 2, 3, 4];
@@ -55,6 +56,14 @@ class AppearancePreferences {
   final bool showDashboardBudgets;
   final bool showDashboardCategories;
   final bool showDashboardRecentTransactions;
+  final bool showDashboardTransactionsShortcut;
+  final bool showDashboardStatsShortcut;
+
+  // Optional app navigation destinations
+  final bool showBudgetNavigationShortcut;
+  final bool showCategoryNavigationShortcut;
+  final bool showTransactionsNavigationShortcut;
+  final bool showStatsNavigationShortcut;
 
   // Stats metric cards
   final bool showStatsIncome;
@@ -102,6 +111,12 @@ class AppearancePreferences {
     this.showDashboardBudgets = true,
     this.showDashboardCategories = true,
     this.showDashboardRecentTransactions = true,
+    this.showDashboardTransactionsShortcut = false,
+    this.showDashboardStatsShortcut = false,
+    this.showBudgetNavigationShortcut = false,
+    this.showCategoryNavigationShortcut = false,
+    this.showTransactionsNavigationShortcut = true,
+    this.showStatsNavigationShortcut = true,
     this.showStatsIncome = true,
     this.showStatsExpense = true,
     this.showStatsNet = true,
@@ -162,6 +177,8 @@ class AppearancePreferences {
     showDashboardBudgets,
     showDashboardCategories,
     showDashboardRecentTransactions,
+    showDashboardTransactionsShortcut,
+    showDashboardStatsShortcut,
   ].where((v) => v).length;
 
   int get statsVisibleCount => [
@@ -178,13 +195,23 @@ class AppearancePreferences {
     showStatsBudgetChart,
   ].where((v) => v).length;
 
+  int get navigationShortcutCount => [
+    showBudgetNavigationShortcut,
+    showCategoryNavigationShortcut,
+    showTransactionsNavigationShortcut,
+    showStatsNavigationShortcut,
+  ].where((v) => v).length;
+
   bool get hasAnyDashboardSection => dashboardVisibleCount > 0;
 
   bool get hasAnyDashboardSummaryCard =>
       showDashboardNetBalance || showDashboardExpense || showDashboardIncome;
 
   bool get hasAnyDashboardQuickAccess =>
-      showDashboardBudgets || showDashboardCategories;
+      showDashboardBudgets ||
+      showDashboardCategories ||
+      showDashboardTransactionsShortcut ||
+      showDashboardStatsShortcut;
 
   bool get hasAnyStatsMetric =>
       showStatsIncome ||
@@ -215,6 +242,12 @@ class AppearancePreferences {
     bool? showDashboardBudgets,
     bool? showDashboardCategories,
     bool? showDashboardRecentTransactions,
+    bool? showDashboardTransactionsShortcut,
+    bool? showDashboardStatsShortcut,
+    bool? showBudgetNavigationShortcut,
+    bool? showCategoryNavigationShortcut,
+    bool? showTransactionsNavigationShortcut,
+    bool? showStatsNavigationShortcut,
     bool? showStatsIncome,
     bool? showStatsExpense,
     bool? showStatsNet,
@@ -268,6 +301,20 @@ class AppearancePreferences {
       showDashboardRecentTransactions:
           showDashboardRecentTransactions ??
           this.showDashboardRecentTransactions,
+      showDashboardTransactionsShortcut:
+          showDashboardTransactionsShortcut ??
+          this.showDashboardTransactionsShortcut,
+      showDashboardStatsShortcut:
+          showDashboardStatsShortcut ?? this.showDashboardStatsShortcut,
+      showBudgetNavigationShortcut:
+          showBudgetNavigationShortcut ?? this.showBudgetNavigationShortcut,
+      showCategoryNavigationShortcut:
+          showCategoryNavigationShortcut ?? this.showCategoryNavigationShortcut,
+      showTransactionsNavigationShortcut:
+          showTransactionsNavigationShortcut ??
+          this.showTransactionsNavigationShortcut,
+      showStatsNavigationShortcut:
+          showStatsNavigationShortcut ?? this.showStatsNavigationShortcut,
       showStatsIncome: showStatsIncome ?? this.showStatsIncome,
       showStatsExpense: showStatsExpense ?? this.showStatsExpense,
       showStatsNet: showStatsNet ?? this.showStatsNet,
@@ -314,6 +361,12 @@ class AppearancePreferences {
     'showDashboardBudgets': showDashboardBudgets,
     'showDashboardCategories': showDashboardCategories,
     'showDashboardRecentTransactions': showDashboardRecentTransactions,
+    'showDashboardTransactionsShortcut': showDashboardTransactionsShortcut,
+    'showDashboardStatsShortcut': showDashboardStatsShortcut,
+    'showBudgetNavigationShortcut': showBudgetNavigationShortcut,
+    'showCategoryNavigationShortcut': showCategoryNavigationShortcut,
+    'showTransactionsNavigationShortcut': showTransactionsNavigationShortcut,
+    'showStatsNavigationShortcut': showStatsNavigationShortcut,
     'showStatsIncome': showStatsIncome,
     'showStatsExpense': showStatsExpense,
     'showStatsNet': showStatsNet,
@@ -385,6 +438,18 @@ class AppearancePreferences {
       showDashboardRecentTransactions: readBool(
         'showDashboardRecentTransactions',
       ),
+      showDashboardTransactionsShortcut:
+          json['showDashboardTransactionsShortcut'] as bool? ?? false,
+      showDashboardStatsShortcut:
+          json['showDashboardStatsShortcut'] as bool? ?? false,
+      showBudgetNavigationShortcut:
+          json['showBudgetNavigationShortcut'] as bool? ?? false,
+      showCategoryNavigationShortcut:
+          json['showCategoryNavigationShortcut'] as bool? ?? false,
+      showTransactionsNavigationShortcut: readBool(
+        'showTransactionsNavigationShortcut',
+      ),
+      showStatsNavigationShortcut: readBool('showStatsNavigationShortcut'),
       showStatsIncome: readBool('showStatsIncome'),
       showStatsExpense: readBool('showStatsExpense'),
       showStatsNet: readBool('showStatsNet'),
@@ -453,6 +518,15 @@ class AppearancePreferences {
           showDashboardCategories == other.showDashboardCategories &&
           showDashboardRecentTransactions ==
               other.showDashboardRecentTransactions &&
+          showDashboardTransactionsShortcut ==
+              other.showDashboardTransactionsShortcut &&
+          showDashboardStatsShortcut == other.showDashboardStatsShortcut &&
+          showBudgetNavigationShortcut == other.showBudgetNavigationShortcut &&
+          showCategoryNavigationShortcut ==
+              other.showCategoryNavigationShortcut &&
+          showTransactionsNavigationShortcut ==
+              other.showTransactionsNavigationShortcut &&
+          showStatsNavigationShortcut == other.showStatsNavigationShortcut &&
           showStatsIncome == other.showStatsIncome &&
           showStatsExpense == other.showStatsExpense &&
           showStatsNet == other.showStatsNet &&
@@ -490,6 +564,12 @@ class AppearancePreferences {
     showDashboardBudgets,
     showDashboardCategories,
     showDashboardRecentTransactions,
+    showDashboardTransactionsShortcut,
+    showDashboardStatsShortcut,
+    showBudgetNavigationShortcut,
+    showCategoryNavigationShortcut,
+    showTransactionsNavigationShortcut,
+    showStatsNavigationShortcut,
     showStatsIncome,
     showStatsExpense,
     showStatsNet,

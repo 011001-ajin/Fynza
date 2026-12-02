@@ -17,8 +17,13 @@ import '../widgets/summary_cards.dart';
 
 class DashboardScreen extends ConsumerWidget {
   final VoidCallback? onNavigateToTransactions;
+  final VoidCallback? onNavigateToStats;
 
-  const DashboardScreen({super.key, this.onNavigateToTransactions});
+  const DashboardScreen({
+    super.key,
+    this.onNavigateToTransactions,
+    this.onNavigateToStats,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -208,6 +213,32 @@ class DashboardScreen extends ConsumerWidget {
                                   onTap: () => Navigator.of(
                                     context,
                                   ).pushNamed<void>(AppRouteNames.categories),
+                                ),
+                              ),
+                            if (appearance.showDashboardTransactionsShortcut)
+                              Card(
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: const Icon(
+                                    Icons.receipt_long_outlined,
+                                  ),
+                                  title: const Text('Transactions'),
+                                  subtitle: const Text('View all transactions'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: onNavigateToTransactions,
+                                ),
+                              ),
+                            if (appearance.showDashboardStatsShortcut)
+                              Card(
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: const Icon(Icons.insights_outlined),
+                                  title: const Text('Stats'),
+                                  subtitle: const Text(
+                                    'View spending insights',
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: onNavigateToStats,
                                 ),
                               ),
                           ],

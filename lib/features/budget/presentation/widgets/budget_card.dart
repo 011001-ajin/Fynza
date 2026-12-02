@@ -13,6 +13,7 @@ class BudgetCard extends ConsumerWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
   final bool isListLayout;
+  final bool isCompactGrid;
 
   const BudgetCard({
     super.key,
@@ -20,6 +21,7 @@ class BudgetCard extends ConsumerWidget {
     this.onTap,
     this.onDelete,
     this.isListLayout = false,
+    this.isCompactGrid = false,
   });
 
   @override
@@ -148,6 +150,107 @@ class BudgetCard extends ConsumerWidget {
                     ),
                     padding: EdgeInsets.zero,
                   ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (isCompactGrid) {
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Color(category.color).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: CategoryIcon(
+                        iconKey: category.icon,
+                        colorValue: category.color,
+                        size: 14,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (onDelete != null)
+                      IconButton(
+                        tooltip: 'Delete budget',
+                        onPressed: onDelete,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        color: theme.colorScheme.error,
+                        iconSize: 16,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 24,
+                          height: 24,
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    CurrencyFormatter.formatCents(
+                      overview.spentCents,
+                      currency,
+                    ),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: AppTheme.expenseAmountColor(theme.brightness),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SpringProgressBar(value: progress, height: 6),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    isOver
+                        ? 'Over budget by ${CurrencyFormatter.formatCents(overview.spentCents - budget.amountLimit, currency)}'
+                        : '${CurrencyFormatter.formatCents(overview.remainingCents, currency)} remaining',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: statusColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Limit ${CurrencyFormatter.formatCents(budget.amountLimit, currency)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

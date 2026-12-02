@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/providers/currency_provider.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/chart_color_palette.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/app_currency.dart';
 import '../../../../shared/models/category_spending.dart';
@@ -26,7 +27,12 @@ class SpendingOverviewCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final currency = ref.watch(selectedCurrencyProvider);
     final isDark = theme.brightness == Brightness.dark;
-    final expenseAmountColor = AppTheme.expenseAmountColor(theme.brightness);
+    final expenseAmountColor = theme.colorScheme.primary;
+    final chartColors = spendings
+        .map(
+          (item) => ChartColorPalette.categoryColor(item.category.color, theme),
+        )
+        .toList(growable: false);
     final visibleSpendings = spendings.take(4).toList();
     final remainingSpendings = spendings.skip(4).toList();
     final visibleTotal = visibleSpendings.fold<int>(
@@ -64,7 +70,7 @@ class SpendingOverviewCard extends ConsumerWidget {
               TextButton(
                 onPressed: onDetails,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.primaryAmber,
+                  foregroundColor: theme.colorScheme.primary,
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -100,16 +106,15 @@ class SpendingOverviewCard extends ConsumerWidget {
                           borderData: FlBorderData(show: false),
                           sectionsSpace: 2,
                           centerSpaceRadius: 31,
-                          sections: spendings
-                              .map(
-                                (item) => PieChartSectionData(
-                                  color: Color(item.category.color),
-                                  value: item.totalCents.toDouble(),
-                                  title: '',
-                                  radius: 19,
-                                ),
-                              )
-                              .toList(),
+                          sections: spendings.asMap().entries.map((entry) {
+                            final item = entry.value;
+                            return PieChartSectionData(
+                              color: chartColors[entry.key],
+                              value: item.totalCents.toDouble(),
+                              title: '',
+                              radius: 19,
+                            );
+                          }).toList(),
                         ),
                         duration: Duration.zero,
                       ),
@@ -147,12 +152,19 @@ class SpendingOverviewCard extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final item in visibleSpendings)
+                      for (
+                        var index = 0;
+                        index < visibleSpendings.length;
+                        index++
+                      )
                         _OverviewLegendRow(
-                          name: item.category.name,
-                          color: Color(item.category.color),
-                          totalCents: item.totalCents,
-                          percent: item.totalCents / totalExpenseCents * 100,
+                          name: visibleSpendings[index].category.name,
+                          color: chartColors[index],
+                          totalCents: visibleSpendings[index].totalCents,
+                          percent:
+                              visibleSpendings[index].totalCents /
+                              totalExpenseCents *
+                              100,
                           currency: currency,
                         ),
                       if (remainingSpendings.isNotEmpty)
@@ -230,7 +242,7 @@ class _OverviewLegendRow extends StatelessWidget {
           Text(
             CurrencyFormatter.formatCents(totalCents, currency),
             style: theme.textTheme.labelSmall?.copyWith(
-              color: AppTheme.expenseAmountColor(theme.brightness),
+              color: theme.colorScheme.primary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -261,6 +273,11 @@ class SpendingPieChart extends ConsumerWidget {
     final cardBorder = isDark
         ? theme.colorScheme.outlineVariant.withValues(alpha: 0.25)
         : AppTheme.borderCream;
+    final chartColors = spendings
+        .map(
+          (item) => ChartColorPalette.categoryColor(item.category.color, theme),
+        )
+        .toList(growable: false);
 
     if (spendings.isEmpty || totalExpenseCents <= 0) {
       return Container(
@@ -336,16 +353,15 @@ class SpendingPieChart extends ConsumerWidget {
                     borderData: FlBorderData(show: false),
                     sectionsSpace: 2.5,
                     centerSpaceRadius: 48,
-                    sections: spendings
-                        .map(
-                          (item) => PieChartSectionData(
-                            color: Color(item.category.color),
-                            value: item.totalCents.toDouble(),
-                            title: '',
-                            radius: 54,
-                          ),
-                        )
-                        .toList(),
+                    sections: [
+                      for (var index = 0; index < spendings.length; index++)
+                        PieChartSectionData(
+                          color: chartColors[index],
+                          value: spendings[index].totalCents.toDouble(),
+                          title: '',
+                          radius: 54,
+                        ),
+                    ],
                   ),
                   duration: Duration.zero,
                 ),
@@ -368,6 +384,7 @@ class SpendingPieChart extends ConsumerWidget {
                         currency,
                       ),
                       style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.3,
                       ),
@@ -398,7 +415,7 @@ class SpendingPieChart extends ConsumerWidget {
                   children: [
                     CategoryIcon(
                       iconKey: item.category.icon,
-                      colorValue: item.category.color,
+                      colorValue: chartColors[index].toARGB32(),
                       size: 34,
                     ),
                     const SizedBox(width: 12),

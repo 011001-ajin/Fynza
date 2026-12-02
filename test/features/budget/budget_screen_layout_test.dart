@@ -52,13 +52,13 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({
       'app_appearance_preferences': const AppearancePreferences(
-        budgetGridColumns: 3,
+        budgetGridColumns: 4,
       ).encode(),
     });
     final prefs = await SharedPreferences.getInstance();
     final repository = _FakeBudgetRepository()..items.add(_sampleOverview());
     addTearDown(repository.close);
-    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -80,8 +80,9 @@ void main() {
     final grid = tester.widget<GridView>(find.byType(GridView));
     final delegate =
         grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-    expect(delegate.crossAxisCount, 3);
+    expect(delegate.crossAxisCount, 4);
     expect(find.text('Dining'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('renders budget cards in the saved list layout', (tester) async {

@@ -67,10 +67,15 @@ class BudgetScreen extends ConsumerWidget {
     final overallProgress = budgetState.overallProgress;
     final overallPercent = (overallProgress * 100).toInt();
 
-    Widget buildBudgetCard(BudgetOverview item, {bool isListLayout = false}) {
+    Widget buildBudgetCard(
+      BudgetOverview item, {
+      bool isListLayout = false,
+      bool isCompactGrid = false,
+    }) {
       return BudgetCard(
         overview: item,
         isListLayout: isListLayout,
+        isCompactGrid: isCompactGrid,
         onTap: () async {
           final result = await BudgetFormSheet.show(
             context: context,
@@ -151,14 +156,18 @@ class BudgetScreen extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Total Budget Overview',
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.colorScheme.onSurface,
-                                      letterSpacing: -0.1,
+                                  Expanded(
+                                    child: Text(
+                                      'Total Budget Overview',
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: theme.colorScheme.onSurface,
+                                            letterSpacing: -0.1,
+                                          ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
@@ -196,66 +205,81 @@ class BudgetScreen extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Total Spent',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        CurrencyFormatter.formatCents(
-                                          budgetState.totalSpentCents,
-                                          currency,
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Total Spent',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                              ),
                                         ),
-                                        style: theme.textTheme.headlineSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              color:
-                                                  AppTheme.expenseAmountColor(
-                                                    theme.brightness,
-                                                  ),
-                                              letterSpacing: -0.5,
+                                        const SizedBox(height: 2),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            CurrencyFormatter.formatCents(
+                                              budgetState.totalSpentCents,
+                                              currency,
                                             ),
-                                      ),
-                                    ],
+                                            style: theme.textTheme.headlineSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                  color:
+                                                      AppTheme.expenseAmountColor(
+                                                        theme.brightness,
+                                                      ),
+                                                  letterSpacing: -0.5,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        'Total Limit',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        CurrencyFormatter.formatCents(
-                                          budgetState.totalBudgetedCents,
-                                          currency,
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          'Total Limit',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                              ),
                                         ),
-                                        style: theme.textTheme.headlineSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              color:
-                                                  theme.colorScheme.onSurface,
-                                              letterSpacing: -0.5,
+                                        const SizedBox(height: 2),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerRight,
+                                          child: Text(
+                                            CurrencyFormatter.formatCents(
+                                              budgetState.totalBudgetedCents,
+                                              currency,
                                             ),
-                                      ),
-                                    ],
+                                            style: theme.textTheme.headlineSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurface,
+                                                  letterSpacing: -0.5,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
@@ -274,13 +298,16 @@ class BudgetScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Category Budgets',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: -0.2,
+                          Expanded(
+                            child: Text(
+                              'Category Budgets',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: -0.2,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
@@ -305,15 +332,6 @@ class BudgetScreen extends ConsumerWidget {
                       if (appearance.budgetViewMode == ScreenViewMode.grid)
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final maxColumnCount =
-                                ((constraints.maxWidth + 12) / 162)
-                                    .floor()
-                                    .clamp(
-                                      1,
-                                      AppearancePreferences
-                                          .gridColumnOptions
-                                          .last,
-                                    );
                             final crossAxisCount =
                                 appearance.budgetGridColumns ==
                                     AppearancePreferences.responsiveGridColumns
@@ -325,8 +343,18 @@ class BudgetScreen extends ConsumerWidget {
                                                   ? 3
                                                   : 4))
                                 : appearance.budgetGridColumns
-                                      .clamp(1, maxColumnCount)
+                                      .clamp(
+                                        2,
+                                        AppearancePreferences
+                                            .gridColumnOptions
+                                            .last,
+                                      )
                                       .toInt();
+                            final itemWidth =
+                                (constraints.maxWidth -
+                                    12 * (crossAxisCount - 1)) /
+                                crossAxisCount;
+                            final isCompactGrid = itemWidth < 150;
                             return GridView.builder(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
@@ -335,11 +363,15 @@ class BudgetScreen extends ConsumerWidget {
                                     crossAxisCount: crossAxisCount,
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
-                                    childAspectRatio: 1,
+                                    childAspectRatio: isCompactGrid
+                                        ? (crossAxisCount >= 4 ? 0.62 : 0.72)
+                                        : 1,
                                   ),
                               itemCount: budgetState.overviews.length,
-                              itemBuilder: (context, index) =>
-                                  buildBudgetCard(budgetState.overviews[index]),
+                              itemBuilder: (context, index) => buildBudgetCard(
+                                budgetState.overviews[index],
+                                isCompactGrid: isCompactGrid,
+                              ),
                             );
                           },
                         )

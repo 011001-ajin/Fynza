@@ -1,7 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fynza/core/utils/relative_time_formatter.dart';
+import 'package:fynza/core/utils/date_formatter.dart';
 
 void main() {
+  test('formats transaction time with a localized clock format', () {
+    expect(DateFormatter.time(DateTime(2026, 12, 18, 18, 5)), '6:05 PM');
+  });
+
   group('RelativeTimeFormatter Tests', () {
     final now = DateTime(2026, 10, 10, 12, 0, 0);
 

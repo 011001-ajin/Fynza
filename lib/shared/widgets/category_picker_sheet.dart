@@ -175,8 +175,8 @@ class _CategoryPickerBottomSheetState
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Container(
-                                                width: 38,
-                                                height: 38,
+                                                width: 48,
+                                                height: 48,
                                                 decoration: BoxDecoration(
                                                   color: categoryColor
                                                       .withValues(alpha: 0.16),
@@ -186,7 +186,7 @@ class _CategoryPickerBottomSheetState
                                                 child: CategoryIcon(
                                                   iconKey: category.icon,
                                                   colorValue: category.color,
-                                                  size: 20,
+                                                  size: 42,
                                                 ),
                                               ),
                                               const SizedBox(height: 6),

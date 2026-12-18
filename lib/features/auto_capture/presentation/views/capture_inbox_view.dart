@@ -333,7 +333,7 @@ class _CaptureInboxViewState extends ConsumerState<CaptureInboxView>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${item.sender} • ${DateFormatter.fullDate(item.occurredAt)}',
+                        '${item.sender} • ${DateFormatter.fullDate(item.occurredAt)} · ${DateFormatter.time(item.occurredAt)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -500,7 +500,7 @@ class _CaptureInboxViewState extends ConsumerState<CaptureInboxView>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${item.sender} • ${DateFormatter.fullDate(item.occurredAt)}',
+                    '${item.sender} • ${DateFormatter.fullDate(item.occurredAt)} · ${DateFormatter.time(item.occurredAt)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

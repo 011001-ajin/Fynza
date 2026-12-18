@@ -416,7 +416,7 @@ class SpendingPieChart extends ConsumerWidget {
                     CategoryIcon(
                       iconKey: item.category.icon,
                       colorValue: chartColors[index].toARGB32(),
-                      size: 34,
+                      size: 42,
                     ),
                     const SizedBox(width: 12),
                     Expanded(

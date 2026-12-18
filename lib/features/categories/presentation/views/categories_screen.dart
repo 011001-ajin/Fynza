@@ -95,7 +95,17 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Categories')),
-      body: Column(
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity.abs() < 150) return;
+          final nextIsIncome = velocity < 0;
+          if (nextIsIncome != _isIncome) {
+            setState(() => _isIncome = nextIsIncome);
+          }
+        },
+        child: Column(
         children: [
           const SizedBox(height: 10),
           // Apple-style Fluid Segmented Control
@@ -183,7 +193,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                               child: CategoryIcon(
                                 iconKey: category.icon,
                                 colorValue: category.color,
-                                size: 23,
+                                size: 42,
                               ),
                             ),
                             title: Text(
@@ -280,7 +290,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                                             child: CategoryIcon(
                                               iconKey: category.icon,
                                               colorValue: category.color,
-                                              size: isCompact ? 17 : 23,
+                                              size: 42,
                                             ),
                                           ),
                                           SizedBox(height: isCompact ? 4 : 6),
@@ -338,6 +348,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             ),
           ),
         ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'categories_fab',

@@ -46,7 +46,7 @@ class TransactionTile extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          DateFormatter.relativeDate(transaction.date),
+                          '${DateFormatter.relativeDate(transaction.date)} · ${DateFormatter.time(transaction.date)}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

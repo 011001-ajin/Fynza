@@ -9,6 +9,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/models/transaction_type.dart';
 import '../../../../shared/models/transaction_with_category.dart';
+import '../../../../shared/providers/currency_provider.dart';
 import '../../../../shared/providers/global_month_provider.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/fluid_segmented_control.dart';
@@ -40,18 +41,213 @@ class TransactionsScreen extends ConsumerStatefulWidget {
 
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   late final TextEditingController _searchController;
+  late final TextEditingController _minimumAmountController;
+  late final TextEditingController _maximumAmountController;
+  DateTimeRange? _advancedDateRange;
+  int? _minimumAmountCents;
+  int? _maximumAmountCents;
+  TimeOfDay? _startTime;
+  TimeOfDay? _endTime;
+  String? _amountInputError;
 
   @override
   void initState() {
     super.initState();
     final currentQuery = ref.read(transactionsNotifierProvider).searchQuery;
     _searchController = TextEditingController(text: currentQuery);
+    _minimumAmountController = TextEditingController();
+    _maximumAmountController = TextEditingController();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _minimumAmountController.dispose();
+    _maximumAmountController.dispose();
     super.dispose();
+  }
+
+  Future<void> _showAdvancedSearch() async {
+    _amountInputError = null;
+    _minimumAmountController.text = _minimumAmountCents == null
+        ? ''
+        : (_minimumAmountCents! / 100).toStringAsFixed(2);
+    _maximumAmountController.text = _maximumAmountCents == null
+        ? ''
+        : (_maximumAmountCents! / 100).toStringAsFixed(2);
+    var selectedRange = _advancedDateRange;
+    var selectedStartTime = _startTime;
+    var selectedEndTime = _endTime;
+    final amountFormKey = GlobalKey<FormState>();
+    final currency = ref.read(selectedCurrencyProvider);
+
+    final result = await showModalBottomSheet<({
+      DateTimeRange? range,
+      String minimum,
+      String maximum,
+      TimeOfDay? startTime,
+      TimeOfDay? endTime,
+    })>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            8,
+            20,
+            20 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Form(
+            key: amountFormKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+              Text('Advanced search', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(now.year + 10),
+                    initialDateRange: selectedRange,
+                  );
+                  if (picked != null) setSheetState(() => selectedRange = picked);
+                },
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: Text(selectedRange == null
+                    ? 'Any date'
+                    : '${DateFormatter.shortDate(selectedRange!.start)} – ${DateFormatter.shortDate(selectedRange!.end)}'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: TextFormField(controller: _minimumAmountController, keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: _validateAmount, decoration: InputDecoration(labelText: 'Minimum amount', prefixText: '${currency.symbol} '))),
+                  const SizedBox(width: 12),
+                  Expanded(child: TextFormField(controller: _maximumAmountController, keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: _validateAmount, decoration: InputDecoration(labelText: 'Maximum amount', prefixText: '${currency.symbol} '))),
+                ],
+              ),
+              if (_amountInputError != null) ...[
+                const SizedBox(height: 4),
+                Text(_amountInputError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final value = await showTimePicker(
+                          context: context,
+                          initialTime: selectedStartTime ?? TimeOfDay.now(),
+                        );
+                        if (value != null) setSheetState(() => selectedStartTime = value);
+                      },
+                      icon: const Icon(Icons.schedule_rounded),
+                      label: Text(selectedStartTime == null ? 'Any time' : 'From ${selectedStartTime!.format(context)}'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final value = await showTimePicker(
+                          context: context,
+                          initialTime: selectedEndTime ?? TimeOfDay.now(),
+                        );
+                        if (value != null) setSheetState(() => selectedEndTime = value);
+                      },
+                      icon: const Icon(Icons.schedule_rounded),
+                      label: Text(selectedEndTime == null ? 'Any time' : 'To ${selectedEndTime!.format(context)}'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext, (range: null, minimum: '', maximum: '', startTime: null, endTime: null)),
+                    child: const Text('Clear filters'),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () {
+                      if (!amountFormKey.currentState!.validate()) return;
+                      final min = _parseAmount(_minimumAmountController.text);
+                      final max = _parseAmount(_maximumAmountController.text);
+                      if (min != null && max != null && min > max) {
+                        setSheetState(() => _amountInputError = 'Minimum must not exceed maximum');
+                        return;
+                      }
+                      Navigator.pop(sheetContext, (range: selectedRange, minimum: _minimumAmountController.text, maximum: _maximumAmountController.text, startTime: selectedStartTime, endTime: selectedEndTime));
+                    },
+                    child: const Text('Apply'),
+                  ),
+                ],
+              ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+    setState(() {
+      _advancedDateRange = result.range;
+      _minimumAmountCents = _parseAmount(result.minimum);
+      _maximumAmountCents = _parseAmount(result.maximum);
+      _startTime = result.startTime;
+      _endTime = result.endTime;
+      if (_minimumAmountCents != null &&
+          _maximumAmountCents != null &&
+          _minimumAmountCents! > _maximumAmountCents!) {
+        final minimum = _minimumAmountCents;
+        _minimumAmountCents = _maximumAmountCents;
+        _maximumAmountCents = minimum;
+      }
+    });
+  }
+
+  int? _parseAmount(String value) {
+    final normalized = value.trim();
+    if (normalized.isEmpty) return null;
+    final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(normalized);
+    if (match == null) return null;
+    final whole = int.tryParse(match.group(1)!);
+    if (whole == null) return null;
+    final fraction = int.parse((match.group(2) ?? '').padRight(2, '0'));
+    return whole * 100 + fraction;
+  }
+
+  bool get _hasAdvancedFilters =>
+      _advancedDateRange != null ||
+      _minimumAmountCents != null ||
+      _maximumAmountCents != null ||
+      _startTime != null ||
+      _endTime != null;
+
+  void _clearAdvancedFilters() {
+    setState(() {
+      _advancedDateRange = null;
+      _minimumAmountCents = null;
+      _maximumAmountCents = null;
+      _startTime = null;
+      _endTime = null;
+    });
+  }
+
+  String? _validateAmount(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    if (_parseAmount(value) == null) return 'Enter a non-negative amount with up to 2 decimals';
+    return null;
   }
 
   List<_DateGroup> _groupByDate(List<TransactionWithCategory> items) {
@@ -92,7 +288,29 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final selectedMonth = ref.watch(globalMonthProvider);
     final monthNotifier = ref.read(globalMonthProvider.notifier);
 
-    final filtered = state.filteredTransactions;
+    final filtered = state.filteredTransactions.where((item) {
+      final date = item.transaction.date;
+      final range = _advancedDateRange;
+      if (range != null &&
+          (date.isBefore(DateTime(range.start.year, range.start.month, range.start.day)) ||
+              date.isAfter(DateTime(range.end.year, range.end.month, range.end.day, 23, 59, 59, 999)))) {
+        return false;
+      }
+      final amount = item.transaction.amount;
+      if (_startTime != null || _endTime != null) {
+        final time = TimeOfDay.fromDateTime(date);
+        final minute = time.hour * 60 + time.minute;
+        final start = _startTime == null ? 0 : _startTime!.hour * 60 + _startTime!.minute;
+        final end = _endTime == null ? 1439 : _endTime!.hour * 60 + _endTime!.minute;
+        final matches = start <= end
+            ? minute >= start && minute <= end
+            : minute >= start || minute <= end;
+        if (!matches) return false;
+      }
+      if (_minimumAmountCents != null && amount < _minimumAmountCents!) return false;
+      if (_maximumAmountCents != null && amount > _maximumAmountCents!) return false;
+      return true;
+    }).toList();
     final groups = _groupByDate(filtered);
 
     // Sync search controller if state is reset externally
@@ -148,10 +366,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           // Apple-style Search Bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TransactionSearchBar(
-              controller: _searchController,
-              onChanged: notifier.setSearchQuery,
-              onClear: () => notifier.setSearchQuery(''),
+            child: Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Advanced search',
+                  onPressed: _showAdvancedSearch,
+                  icon: Badge(
+                    isLabelVisible: _hasAdvancedFilters,
+                    child: const Icon(Icons.tune_rounded),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TransactionSearchBar(
+                    controller: _searchController,
+                    onChanged: notifier.setSearchQuery,
+                    onClear: () => notifier.setSearchQuery(''),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -180,7 +413,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             child: state.isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                ? (state.searchQuery.isNotEmpty || state.typeFilter != null
+                ? (state.searchQuery.isNotEmpty || state.typeFilter != null || _hasAdvancedFilters
                       ? EmptyState(
                           icon: Icons.search_off_rounded,
                           title: 'No Matching Transactions',
@@ -190,6 +423,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             onPressed: () {
                               notifier.setSearchQuery('');
                               notifier.setTypeFilter(null);
+                              _clearAdvancedFilters();
                             },
                             icon: const Icon(Icons.clear_rounded),
                             label: const Text('Reset Filters'),

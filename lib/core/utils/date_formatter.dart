@@ -8,12 +8,14 @@ class DateFormatter {
   static final DateFormat _monthYear = DateFormat('MMMM yyyy');
   static final DateFormat _shortMonthYear = DateFormat('MMM yyyy');
   static final DateFormat _monthDay = DateFormat('MMM d');
+  static final DateFormat _time = DateFormat('h:mm a');
 
   static String fullDate(DateTime date) => _fullDate.format(date);
   static String shortDate(DateTime date) => _shortDate.format(date);
   static String monthYear(DateTime date) => _monthYear.format(date);
   static String shortMonthYear(DateTime date) => _shortMonthYear.format(date);
   static String monthDay(DateTime date) => _monthDay.format(date);
+  static String time(DateTime date) => _time.format(date);
 
   static String groupHeader(DateTime date) {
     final now = DateTime.now();

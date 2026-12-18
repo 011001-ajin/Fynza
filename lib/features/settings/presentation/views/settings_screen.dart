@@ -1565,8 +1565,7 @@ class _LayoutCustomizationCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Flexible(
-                    child: Container(
+                  Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 4,
@@ -1578,13 +1577,11 @@ class _LayoutCustomizationCard extends StatelessWidget {
                       child: Text(
                         badgeLabel,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
                   ),
                   const SizedBox(width: 8),
                   Icon(

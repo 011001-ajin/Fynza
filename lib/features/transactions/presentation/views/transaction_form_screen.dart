@@ -146,8 +146,18 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           formState.isEditing ? 'Edit transaction' : 'New transaction',
         ),
       ),
-      body: FadingScrollBoundary(
-        child: SingleChildScrollView(
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity.abs() < 150) return;
+          final nextType = velocity < 0
+              ? TransactionType.income
+              : TransactionType.expense;
+          if (nextType != formState.type) formNotifier.setType(nextType);
+        },
+        child: FadingScrollBoundary(
+          child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
@@ -499,6 +509,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               const SizedBox(height: 24),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -575,7 +586,7 @@ class _CategoryGridTile extends StatelessWidget {
                       child: CategoryIcon(
                         iconKey: category.icon,
                         colorValue: category.color,
-                        size: 20,
+                        size: 42,
                       ),
                     ),
                     const SizedBox(height: 6),

@@ -60,7 +60,7 @@ class BudgetCard extends ConsumerWidget {
                   child: CategoryIcon(
                     iconKey: category.icon,
                     colorValue: category.color,
-                    size: 23,
+                    size: 42,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -184,7 +184,7 @@ class BudgetCard extends ConsumerWidget {
                       child: CategoryIcon(
                         iconKey: category.icon,
                         colorValue: category.color,
-                        size: 14,
+                        size: 42,
                       ),
                     ),
                     const Spacer(),
@@ -288,7 +288,7 @@ class BudgetCard extends ConsumerWidget {
                     child: CategoryIcon(
                       iconKey: category.icon,
                       colorValue: category.color,
-                      size: 21,
+                      size: 42,
                     ),
                   ),
                   const Spacer(),

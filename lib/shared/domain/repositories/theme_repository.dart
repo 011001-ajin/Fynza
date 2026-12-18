@@ -9,6 +9,8 @@ abstract interface class ThemeRepository {
   AppearancePreferences getAppearancePreferences();
   Future<void> setAppearancePreferences(AppearancePreferences preferences);
   Future<DynamicColorPalette?> getDynamicColorPalette();
+  Future<List<DeviceFontInfo>> getAvailableDeviceFonts();
+  Future<bool> ensureDeviceFontLoaded(DeviceFontInfo font);
   Future<CustomFontInfo?> pickAndInstallCustomFont();
   Future<void> removeCustomFont(String? filePath);
   Future<bool> loadSavedCustomFont({

@@ -2,6 +2,7 @@ package io.fynza.app
 
 import io.fynza.app.autocapture.AutoCapturePlugin
 import io.fynza.app.theme.DynamicColorPlugin
+import io.fynza.app.theme.SystemFontsPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -10,6 +11,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         AutoCapturePlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         DynamicColorPlugin.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        SystemFontsPlugin.register(flutterEngine.dartExecutor.binaryMessenger)
     }
 }
 

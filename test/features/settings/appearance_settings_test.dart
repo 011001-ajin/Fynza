@@ -6,6 +6,7 @@ import 'package:fynza/core/di/database_provider.dart' show databaseProvider;
 import 'package:fynza/core/services/currency_service.dart';
 import 'package:fynza/core/services/custom_font_service.dart';
 import 'package:fynza/core/services/dynamic_color_service.dart';
+import 'package:fynza/core/services/system_font_service.dart';
 import 'package:fynza/core/services/theme_service.dart';
 import 'package:fynza/core/theme/app_theme.dart';
 import 'package:fynza/data/db/app_database.dart';
@@ -52,6 +53,27 @@ class _FakeDynamicColorService extends DynamicColorService {
       darkSurfaceValue: 0xFF141820,
     );
   }
+}
+
+class _FakeSystemFontService extends SystemFontService {
+  @override
+  Future<List<DeviceFontInfo>> loadAvailableDeviceFontsForPreview() async {
+    return const [
+      DeviceFontInfo(
+        filePath: '/system/fonts/ComingSoon-Regular.ttf',
+        displayName: 'Coming Soon',
+        familyName: 'FynzaDeviceFont_ComingSoon',
+      ),
+      DeviceFontInfo(
+        filePath: '/system/fonts/DancingScript-Regular.ttf',
+        displayName: 'Dancing Script',
+        familyName: 'FynzaDeviceFont_DancingScript',
+      ),
+    ];
+  }
+
+  @override
+  Future<bool> ensureDeviceFontLoaded(DeviceFontInfo font) async => true;
 }
 
 class _SettingsTestApp extends ConsumerWidget {
@@ -274,6 +296,7 @@ void main() {
     (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final fakeFontService = _FakeCustomFontService();
+      final fakeSystemFontService = _FakeSystemFontService();
       final fakeDynamicService = _FakeDynamicColorService();
 
       await tester.pumpWidget(
@@ -281,6 +304,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             customFontServiceProvider.overrideWithValue(fakeFontService),
+            systemFontServiceProvider.overrideWithValue(fakeSystemFontService),
             dynamicColorServiceProvider.overrideWithValue(fakeDynamicService),
           ],
           child: const _SettingsTestApp(),
@@ -302,9 +326,9 @@ void main() {
       await tester.tap(find.text('Style & colors'));
       await _pumpUi(tester);
 
-      await tester.ensureVisible(find.text('Sage Green'));
+      await tester.ensureVisible(find.byTooltip('Sage Green'));
       await _pumpUi(tester);
-      await tester.tap(find.text('Sage Green'));
+      await tester.tap(find.byTooltip('Sage Green'));
       await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -332,19 +356,101 @@ void main() {
         greaterThan((dynamicDarkSurface >> 16) & 0xFF),
       );
 
-      // Expand Font & typography, select Serif, Bold, and import custom font
+      // Expand Font & typography, select Serif and device font from dropdown, Bold, and import custom font from Advanced
       await tester.ensureVisible(find.text('Font & typography'));
       await _pumpUi(tester);
       await tester.tap(find.text('Font & typography'));
       await _pumpUi(tester);
 
-      await tester.ensureVisible(find.text('Serif'));
+      // Import button is hidden inside Advanced by default
+      expect(find.text('Import .ttf / .otf font'), findsNothing);
+      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+      expect(find.text('18 fonts available'), findsOneWidget);
+
+      // Open font family dropdown and check preview styles on font names
+      await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
       await _pumpUi(tester);
-      await tester.tap(find.text('Serif'));
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await _pumpUi(tester);
+
+      expect(
+        tester.widget<Text>(find.text('System Default').last).style?.fontFamily,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<Text>(find.text('Sans Serif Light').last)
+            .style
+            ?.fontFamily,
+        'sans-serif-light',
+      );
+
+      final dropdownScrollable = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        find.text('Serif'),
+        150,
+        scrollable: dropdownScrollable,
+      );
+      await _pumpUi(tester);
+
+      expect(
+        tester.widget<Text>(find.text('Serif').last).style?.fontFamily,
+        'serif',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Monospace'),
+        150,
+        scrollable: dropdownScrollable,
+      );
+      await _pumpUi(tester);
+      expect(
+        tester.widget<Text>(find.text('Monospace').last).style?.fontFamily,
+        'monospace',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Cursive'),
+        150,
+        scrollable: dropdownScrollable,
+      );
+      await _pumpUi(tester);
+      expect(
+        tester.widget<Text>(find.text('Cursive').last).style?.fontFamily,
+        'cursive',
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('Serif'),
+        -150,
+        scrollable: dropdownScrollable,
+      );
+      await _pumpUi(tester);
+      await tester.tap(find.text('Serif').last);
       await _pumpUi(tester);
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme?.textTheme.bodyMedium?.fontFamily, 'serif');
+
+      // Select a discovered device font from the dropdown
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await _pumpUi(tester);
+      await tester.scrollUntilVisible(
+        find.text('Dancing Script'),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await _pumpUi(tester);
+      expect(
+        tester.widget<Text>(find.text('Dancing Script').last).style?.fontFamily,
+        'FynzaDeviceFont_DancingScript',
+      );
+      await tester.tap(find.text('Dancing Script').last);
+      await _pumpUi(tester);
+
+      app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(
+        app.theme?.textTheme.bodyMedium?.fontFamily,
+        'FynzaDeviceFont_DancingScript',
+      );
 
       await tester.ensureVisible(find.text('Bold'));
       await _pumpUi(tester);
@@ -354,7 +460,12 @@ void main() {
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme?.textTheme.bodyMedium?.fontWeight, FontWeight.w600);
 
-      // Import custom font
+      // Expand Advanced option below dropdown to import custom font
+      await tester.ensureVisible(find.text('Advanced'));
+      await _pumpUi(tester);
+      await tester.tap(find.text('Advanced'));
+      await _pumpUi(tester);
+
       await tester.ensureVisible(find.text('Import .ttf / .otf font'));
       await _pumpUi(tester);
       await tester.tap(find.text('Import .ttf / .otf font'));

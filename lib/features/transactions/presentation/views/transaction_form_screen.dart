@@ -10,6 +10,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/models/transaction_type.dart';
 import '../../../../shared/models/transaction_with_category.dart';
 import '../../../../shared/widgets/category_icon.dart';
+import '../../../../shared/widgets/category_picker_sheet.dart';
 import '../../../../shared/widgets/fluid_segmented_control.dart';
 import '../../../../shared/models/category.dart';
 import '../view_models/transaction_form_notifier.dart';
@@ -42,8 +43,6 @@ class TransactionFormScreen extends ConsumerStatefulWidget {
 class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
-  late final TextEditingController _categorySearchController;
-  bool _isCategoryListExpanded = false;
 
   @override
   void initState() {
@@ -58,7 +57,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     _noteController = TextEditingController(
       text: widget.initial?.transaction.note ?? widget.prefilledNote ?? '',
     );
-    _categorySearchController = TextEditingController();
 
     if (widget.initial == null &&
         (widget.prefilledAmountCents != null ||
@@ -93,7 +91,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   void dispose() {
     _amountController.dispose();
     _noteController.dispose();
-    _categorySearchController.dispose();
     super.dispose();
   }
 
@@ -331,182 +328,68 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   final selectedCategory = selectedCategories.isEmpty
                       ? null
                       : selectedCategories.first;
-                  final orderedRecent = [
-                    ?selectedCategory,
-                    ...recentCategories.where(
-                      (category) => category.id != formState.categoryId,
-                    ),
+                  final orderedIds = <int>{};
+                  final rankedCategories = <Category>[
+                    if (selectedCategory != null &&
+                        orderedIds.add(selectedCategory.id))
+                      selectedCategory,
+                    for (final category in recentCategories)
+                      if (orderedIds.add(category.id)) category,
+                    for (final category in filtered)
+                      if (orderedIds.add(category.id)) category,
                   ];
-                  final visibleRecent =
-                      (orderedRecent.isNotEmpty ? orderedRecent : filtered)
-                          .take(3)
-                          .toList();
-                  final visibleRecentIds = visibleRecent
-                      .map((category) => category.id)
-                      .toSet();
-                  final query = _categorySearchController.text
-                      .trim()
-                      .toLowerCase();
-                  final moreCategories = filtered.where((category) {
-                    if (query.isNotEmpty) {
-                      return category.name.toLowerCase().contains(query);
-                    }
-                    return !visibleRecentIds.contains(category.id);
-                  }).toList();
 
-                  Widget categoryChips(List<Category> items) => Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: items.map((cat) {
-                      final isSelected = formState.categoryId == cat.id;
-                      return _CategoryChip(
-                        label: cat.name,
-                        iconKey: cat.icon,
-                        colorValue: cat.color,
-                        isSelected: isSelected,
-                        onTap: () {
-                          setState(() {
-                            _isCategoryListExpanded = false;
-                            _categorySearchController.clear();
-                          });
-                          formNotifier.setCategory(cat.id);
+                  final showMoreTile = rankedCategories.length > 7;
+                  final gridCategories = showMoreTile
+                      ? rankedCategories.take(7).toList()
+                      : rankedCategories;
+                  final hiddenCount =
+                      rankedCategories.length - gridCategories.length;
+
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final crossAxisCount = constraints.maxWidth < 300 ? 3 : 4;
+                      final totalTiles =
+                          gridCategories.length + (showMoreTile ? 1 : 0);
+
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: totalTiles,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          mainAxisExtent: 88,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
+                        itemBuilder: (context, index) {
+                          if (showMoreTile && index == gridCategories.length) {
+                            return _MoreCategoryTile(
+                              extraCount: hiddenCount,
+                              onTap: () async {
+                                final pickedId = await showCategoryPickerSheet(
+                                  context: context,
+                                  categories: rankedCategories,
+                                  selectedCategoryId: formState.categoryId,
+                                  title: 'Choose category',
+                                );
+                                if (pickedId != null) {
+                                  formNotifier.setCategory(pickedId);
+                                }
+                              },
+                            );
+                          }
+
+                          final cat = gridCategories[index];
+                          final isSelected = formState.categoryId == cat.id;
+                          return _CategoryGridTile(
+                            category: cat,
+                            isSelected: isSelected,
+                            onTap: () => formNotifier.setCategory(cat.id),
+                          );
                         },
                       );
-                    }).toList(),
-                  );
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        recentCategories.isEmpty ? 'Categories' : 'Recent',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      categoryChips(visibleRecent),
-                      if (filtered.length > visibleRecent.length) ...[
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                _isCategoryListExpanded =
-                                    !_isCategoryListExpanded;
-                                if (!_isCategoryListExpanded) {
-                                  _categorySearchController.clear();
-                                }
-                              });
-                            },
-                            icon: AnimatedRotation(
-                              turns: _isCategoryListExpanded ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              child: const Icon(Icons.expand_more_rounded),
-                            ),
-                            label: Text(
-                              _isCategoryListExpanded
-                                  ? 'Less'
-                                  : 'More (${filtered.length - visibleRecent.length})',
-                            ),
-                          ),
-                        ),
-                      ],
-                      ClipRect(
-                        child: AnimatedSize(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment.topCenter,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 180),
-                            reverseDuration: const Duration(milliseconds: 140),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeIn,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, -0.025),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                ),
-                            child: _isCategoryListExpanded
-                                ? Column(
-                                    key: const ValueKey('expanded_categories'),
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      TextField(
-                                        key: const Key('category_search_field'),
-                                        controller: _categorySearchController,
-                                        onChanged: (_) => setState(() {}),
-                                        decoration: InputDecoration(
-                                          hintText: 'Search categories',
-                                          prefixIcon: const Icon(
-                                            Icons.search_rounded,
-                                          ),
-                                          suffixIcon: query.isEmpty
-                                              ? null
-                                              : IconButton(
-                                                  tooltip: 'Clear search',
-                                                  onPressed: () {
-                                                    _categorySearchController
-                                                        .clear();
-                                                    setState(() {});
-                                                  },
-                                                  icon: const Icon(
-                                                    Icons.close_rounded,
-                                                  ),
-                                                ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      AnimatedSwitcher(
-                                        duration: const Duration(
-                                          milliseconds: 180,
-                                        ),
-                                        switchInCurve: Curves.easeOutCubic,
-                                        switchOutCurve: Curves.easeIn,
-                                        transitionBuilder: (child, animation) =>
-                                            FadeTransition(
-                                              opacity: animation,
-                                              child: child,
-                                            ),
-                                        child: moreCategories.isEmpty
-                                            ? Text(
-                                                'No matching categories.',
-                                                key: const ValueKey(
-                                                  'no_matching_categories',
-                                                ),
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                              )
-                                            : KeyedSubtree(
-                                                key: ValueKey(query),
-                                                child: categoryChips(
-                                                  moreCategories,
-                                                ),
-                                              ),
-                                      ),
-                                    ],
-                                  )
-                                : const SizedBox(
-                                    key: ValueKey('collapsed_categories'),
-                                    width: double.infinity,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    },
                   );
                 },
               ),
@@ -640,17 +523,13 @@ class _QuickAmountChip extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  final String label;
-  final String iconKey;
-  final int colorValue;
+class _CategoryGridTile extends StatelessWidget {
+  final Category category;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _CategoryChip({
-    required this.label,
-    required this.iconKey,
-    required this.colorValue,
+  const _CategoryGridTile({
+    required this.category,
     required this.isSelected,
     required this.onTap,
   });
@@ -658,23 +537,142 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ChoiceChip(
-      avatar: CategoryIcon(iconKey: iconKey, colorValue: colorValue, size: 20),
-      label: Text(label),
-      selected: isSelected,
-      selectedColor: theme.colorScheme.primaryContainer,
-      backgroundColor: theme.colorScheme.surfaceContainerHigh,
-      labelStyle: theme.textTheme.labelLarge?.copyWith(
-        color: isSelected
-            ? theme.colorScheme.onPrimaryContainer
-            : theme.colorScheme.onSurfaceVariant,
+    final colorScheme = theme.colorScheme;
+    final categoryColor = Color(category.color);
+
+    return Material(
+      color: isSelected
+          ? colorScheme.primaryContainer
+          : colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: isSelected ? colorScheme.primary : colorScheme.outlineVariant,
+          width: isSelected ? 1.5 : 1,
+        ),
       ),
-      onSelected: (selected) {
-        if (selected) {
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
           HapticFeedback.selectionClick();
           onTap();
-        }
-      },
+        },
+        child: Stack(
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: categoryColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: CategoryIcon(
+                        iconKey: category.icon,
+                        colorValue: category.color,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isSelected
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.onSurface,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (isSelected)
+              Positioned(
+                top: 5,
+                right: 5,
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 14,
+                  color: colorScheme.primary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreCategoryTile extends StatelessWidget {
+  final int extraCount;
+  final VoidCallback onTap;
+
+  const _MoreCategoryTile({required this.extraCount, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      key: const Key('transaction_more_categories_tile'),
+      color: colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.grid_view_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'More ($extraCount)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

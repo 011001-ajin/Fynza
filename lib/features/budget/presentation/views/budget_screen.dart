@@ -15,18 +15,23 @@ import '../../../../shared/widgets/month_selector.dart';
 import '../../../../shared/widgets/spring_progress_bar.dart';
 import '../view_models/budget_notifier.dart';
 import '../widgets/budget_card.dart';
-import '../widgets/budget_form_sheet.dart';
+import 'budget_form_screen.dart';
 
 class BudgetScreen extends ConsumerWidget {
   const BudgetScreen({super.key});
 
-  void _showAddBudgetSheet(BuildContext context, WidgetRef ref) async {
+  Future<void> _openBudgetForm(
+    BuildContext context,
+    WidgetRef ref, {
+    int? initialCategoryId,
+    int? initialLimitCents,
+  }) async {
     final budgetState = ref.read(budgetNotifierProvider);
     final expenseCategories = budgetState.categories
         .where((category) => !category.isIncome)
         .toList();
 
-    if (expenseCategories.isEmpty) {
+    if (initialCategoryId == null && expenseCategories.isEmpty) {
       ref
           .read(appAlertProvider.notifier)
           .show(
@@ -36,10 +41,25 @@ class BudgetScreen extends ConsumerWidget {
       return;
     }
 
-    final result = await BudgetFormSheet.show(
-      context: context,
-      availableCategories: expenseCategories,
-      recentCategoryIds: budgetState.recentExpenseCategoryIds,
+    final availableCategories = initialCategoryId != null
+        ? budgetState.categories
+              .where((category) => category.id == initialCategoryId)
+              .toList()
+        : expenseCategories;
+    final budgetedCategoryIds = budgetState.overviews
+        .map((overview) => overview.category.id)
+        .toSet();
+
+    final result = await Navigator.of(context).push<BudgetFormResult>(
+      MaterialPageRoute<BudgetFormResult>(
+        builder: (context) => BudgetFormScreen(
+          availableCategories: availableCategories,
+          recentCategoryIds: budgetState.recentExpenseCategoryIds,
+          budgetedCategoryIds: budgetedCategoryIds,
+          initialCategoryId: initialCategoryId,
+          initialLimitCents: initialLimitCents,
+        ),
+      ),
     );
 
     if (result != null) {
@@ -76,21 +96,12 @@ class BudgetScreen extends ConsumerWidget {
         overview: item,
         isListLayout: isListLayout,
         isCompactGrid: isCompactGrid,
-        onTap: () async {
-          final result = await BudgetFormSheet.show(
-            context: context,
-            availableCategories: [item.category],
-            recentCategoryIds: budgetState.recentExpenseCategoryIds,
-            initialCategoryId: item.category.id,
-            initialLimitCents: item.budget.amountLimit,
-          );
-          if (result != null) {
-            await budgetNotifier.setBudget(
-              categoryId: result.categoryId,
-              amountLimitCents: result.amountLimitCents,
-            );
-          }
-        },
+        onTap: () => _openBudgetForm(
+          context,
+          ref,
+          initialCategoryId: item.category.id,
+          initialLimitCents: item.budget.amountLimit,
+        ),
         onDelete: () async {
           final confirm = await showDialog<bool>(
             context: context,
@@ -286,6 +297,7 @@ class BudgetScreen extends ConsumerWidget {
                               const SizedBox(height: 16),
                               SpringProgressBar(
                                 value: overallProgress,
+                                isOverBudget: isOverOverall,
                                 height: 10,
                               ),
                             ],
@@ -350,9 +362,10 @@ class BudgetScreen extends ConsumerWidget {
                                             .last,
                                       )
                                       .toInt();
+                            final spacing = crossAxisCount >= 4 ? 8.0 : 12.0;
                             final itemWidth =
                                 (constraints.maxWidth -
-                                    12 * (crossAxisCount - 1)) /
+                                    spacing * (crossAxisCount - 1)) /
                                 crossAxisCount;
                             final isCompactGrid = itemWidth < 150;
                             return GridView.builder(
@@ -361,10 +374,10 @@ class BudgetScreen extends ConsumerWidget {
                               gridDelegate:
                                   SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: crossAxisCount,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
+                                    crossAxisSpacing: spacing,
+                                    mainAxisSpacing: spacing,
                                     childAspectRatio: isCompactGrid
-                                        ? (crossAxisCount >= 4 ? 0.62 : 0.72)
+                                        ? (crossAxisCount >= 4 ? 0.64 : 0.74)
                                         : 1,
                                   ),
                               itemCount: budgetState.overviews.length,
@@ -394,7 +407,7 @@ class BudgetScreen extends ConsumerWidget {
                         subtitle:
                             'Set monthly spending limits for categories to stay on track.',
                         action: FilledButton.tonalIcon(
-                          onPressed: () => _showAddBudgetSheet(context, ref),
+                          onPressed: () => _openBudgetForm(context, ref),
                           icon: const Icon(Icons.add),
                           label: const Text('Set Budget'),
                         ),
@@ -407,7 +420,7 @@ class BudgetScreen extends ConsumerWidget {
             ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'budget_fab',
-        onPressed: () => _showAddBudgetSheet(context, ref),
+        onPressed: () => _openBudgetForm(context, ref),
         tooltip: 'Set Budget',
         child: const Icon(Icons.add),
       ),

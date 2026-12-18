@@ -28,6 +28,7 @@ import '../../features/transaction_import/domain/repositories/transaction_import
 import '../services/currency_service.dart';
 import '../services/custom_font_service.dart';
 import '../services/dynamic_color_service.dart';
+import '../services/system_font_service.dart';
 import '../services/theme_service.dart';
 import '../services/app_startup_coordinator.dart';
 import '../../features/categories/data/services/category_dao.dart';
@@ -111,6 +112,7 @@ final themeRepositoryProvider = Provider<ThemeRepository>((ref) {
   return ThemeRepositoryImpl(
     ref.watch(themeServiceProvider),
     ref.watch(customFontServiceProvider),
+    ref.watch(systemFontServiceProvider),
     ref.watch(dynamicColorServiceProvider),
   );
 });

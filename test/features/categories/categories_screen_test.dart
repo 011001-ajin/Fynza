@@ -154,4 +154,49 @@ void main() {
     expect(find.byType(ListView), findsOneWidget);
     expect(find.byType(GridView), findsNothing);
   });
+
+  testWidgets('renders 4-column category grid on standard phone widths', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'app_appearance_preferences': const AppearancePreferences(
+        categoryViewMode: ScreenViewMode.grid,
+        categoryGridColumns: 4,
+      ).encode(),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _FakeCategoryRepository([
+      for (var index = 0; index < 5; index++)
+        Category(
+          id: index + 1,
+          name: 'Category ${index + 1}',
+          icon: 'shopping_cart',
+          color: 0xFFE65100,
+          isIncome: false,
+        ),
+    ]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          categoryRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(home: CategoriesScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final grid = tester.widget<GridView>(find.byType(GridView));
+    final delegate =
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 4);
+    expect(find.text('Category 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

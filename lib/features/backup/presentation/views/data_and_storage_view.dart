@@ -9,7 +9,7 @@ import '../../domain/models/backup_export_format.dart';
 import '../../../../core/utils/relative_time_formatter.dart';
 import '../view_models/backup_view_model.dart';
 import '../widgets/backup_info_dialog.dart';
-import '../widgets/backup_export_options_dialog.dart';
+import '../widgets/backup_export_options_sheet.dart';
 import '../widgets/frequency_dialog.dart';
 import '../widgets/restore_bottom_sheet.dart';
 import '../widgets/restore_confirm_dialog.dart';
@@ -206,10 +206,15 @@ class DataAndStorageView extends ConsumerWidget {
                                 ? null
                                 : () async {
                                     final options =
-                                        await showDialog<BackupExportOptions>(
+                                        await showModalBottomSheet<
+                                          BackupExportOptions
+                                        >(
                                           context: context,
+                                          isScrollControlled: true,
+                                          useSafeArea: true,
+                                          showDragHandle: true,
                                           builder: (_) =>
-                                              const BackupExportOptionsDialog(),
+                                              const BackupExportOptionsSheet(),
                                         );
                                     if (context.mounted && options != null) {
                                       await viewModel.createManualBackup(

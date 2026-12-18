@@ -55,7 +55,7 @@ void main() {
 
     await tester.tap(find.text('Style & colors'));
     await _pumpUi(tester);
-    await tester.tap(find.text('Sage Green'));
+    await tester.tap(find.byTooltip('Sage Green'));
     await _pumpUi(tester);
     await tester.tap(find.text('AMOLED dark'));
     await _pumpUi(tester);

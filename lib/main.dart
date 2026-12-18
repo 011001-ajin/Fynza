@@ -26,21 +26,36 @@ void main() async {
 
   try {
     final themeService = ThemeService(prefs);
-    final appearance = themeService.getAppearancePreferences();
+    var appearance = themeService.getAppearancePreferences();
+    final fontService = CustomFontService();
     if (appearance.hasCustomFont) {
-      final loaded = await CustomFontService().loadSavedFont(
+      final loaded = await fontService.loadSavedFont(
         filePath: appearance.customFontPath!,
         familyName: appearance.customFontFamily!,
       );
       if (!loaded) {
-        await themeService.setAppearancePreferences(
-          appearance.copyWith(
-            clearCustomFont: true,
-            fontOption: appearance.fontOption == AppFontOption.custom
-                ? AppFontOption.googleSans
-                : appearance.fontOption,
-          ),
+        appearance = appearance.copyWith(
+          clearCustomFont: true,
+          fontOption: appearance.fontOption == AppFontOption.custom
+              ? AppFontOption.googleSans
+              : appearance.fontOption,
         );
+        await themeService.setAppearancePreferences(appearance);
+      }
+    }
+    if (appearance.hasDeviceFont) {
+      final loaded = await fontService.loadSavedFont(
+        filePath: appearance.deviceFontPath!,
+        familyName: appearance.deviceFontFamily!,
+      );
+      if (!loaded) {
+        appearance = appearance.copyWith(
+          clearDeviceFont: true,
+          fontOption: appearance.fontOption == AppFontOption.device
+              ? AppFontOption.googleSans
+              : appearance.fontOption,
+        );
+        await themeService.setAppearancePreferences(appearance);
       }
     }
   } catch (e) {

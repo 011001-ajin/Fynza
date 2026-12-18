@@ -210,19 +210,28 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final availableWidth = constraints.maxWidth - 32;
-                      final maxColumnCount = ((availableWidth + 12) / 104)
-                          .floor()
-                          .clamp(
-                            1,
-                            AppearancePreferences.gridColumnOptions.last,
-                          );
+                      final requestedColumns = appearance.categoryGridColumns;
                       final crossAxisCount =
-                          appearance.categoryGridColumns ==
+                          requestedColumns ==
                               AppearancePreferences.responsiveGridColumns
-                          ? (constraints.maxWidth < 340 ? 2 : 3)
-                          : appearance.categoryGridColumns
-                                .clamp(1, maxColumnCount)
+                          ? (constraints.maxWidth < 340
+                                ? 2
+                                : (constraints.maxWidth >= 600 ? 4 : 3))
+                          : requestedColumns
+                                .clamp(
+                                  2,
+                                  availableWidth < 260
+                                      ? 2
+                                      : AppearancePreferences
+                                            .gridColumnOptions
+                                            .last,
+                                )
                                 .toInt();
+                      final spacing = crossAxisCount >= 4 ? 8.0 : 12.0;
+                      final itemWidth =
+                          (availableWidth - spacing * (crossAxisCount - 1)) /
+                          crossAxisCount;
+                      final isCompact = crossAxisCount >= 4 || itemWidth < 96;
                       return GridView.builder(
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.symmetric(
@@ -231,9 +240,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         ),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: crossAxisCount,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 1,
+                          crossAxisSpacing: spacing,
+                          mainAxisSpacing: spacing,
+                          childAspectRatio: isCompact ? 0.90 : 1,
                         ),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
@@ -251,58 +260,67 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                               child: Stack(
                                 children: [
                                   Padding(
-                                    padding: const EdgeInsets.all(6),
+                                    padding: EdgeInsets.all(isCompact ? 4 : 6),
                                     child: Center(
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Container(
-                                            width: 40,
-                                            height: 40,
+                                            width: isCompact ? 30 : 40,
+                                            height: isCompact ? 30 : 40,
                                             decoration: BoxDecoration(
                                               color: categoryColor.withValues(
                                                 alpha: 0.16,
                                               ),
                                               borderRadius:
-                                                  BorderRadius.circular(14),
+                                                  BorderRadius.circular(
+                                                    isCompact ? 10 : 14,
+                                                  ),
                                             ),
                                             child: CategoryIcon(
                                               iconKey: category.icon,
                                               colorValue: category.color,
-                                              size: 23,
+                                              size: isCompact ? 17 : 23,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          SizedBox(height: isCompact ? 4 : 6),
                                           Text(
                                             category.name,
-                                            maxLines: 2,
+                                            maxLines: isCompact ? 1 : 2,
                                             overflow: TextOverflow.ellipsis,
                                             textAlign: TextAlign.center,
-                                            style: theme.textTheme.labelLarge
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
+                                            style:
+                                                (isCompact
+                                                        ? theme
+                                                              .textTheme
+                                                              .labelSmall
+                                                        : theme
+                                                              .textTheme
+                                                              .labelLarge)
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                           ),
                                         ],
                                       ),
                                     ),
                                   ),
                                   Positioned(
-                                    top: 4,
-                                    right: 4,
+                                    top: isCompact ? 2 : 4,
+                                    right: isCompact ? 2 : 4,
                                     child: IconButton(
                                       tooltip: 'Delete ${category.name}',
                                       icon: Icon(
                                         Icons.delete_outline_rounded,
                                         color: theme.colorScheme.error,
                                       ),
-                                      iconSize: 20,
+                                      iconSize: isCompact ? 15 : 20,
                                       visualDensity: VisualDensity.compact,
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                            width: 32,
-                                            height: 32,
-                                          ),
+                                      constraints: BoxConstraints.tightFor(
+                                        width: isCompact ? 24 : 32,
+                                        height: isCompact ? 24 : 32,
+                                      ),
                                       padding: EdgeInsets.zero,
                                       onPressed: () => _confirmDelete(category),
                                     ),

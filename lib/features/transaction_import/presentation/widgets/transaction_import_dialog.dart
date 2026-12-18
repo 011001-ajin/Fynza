@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../shared/models/transaction_type.dart';
+import '../../../../shared/widgets/fading_scroll_boundary.dart';
 import '../../domain/models/transaction_import.dart';
 import '../../domain/repositories/transaction_import_repository.dart';
 
@@ -53,8 +54,10 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
         width: 580,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: screenHeight * 0.72),
-          child: SingleChildScrollView(
-            child: Column(
+          child: FadingScrollBoundary(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -116,6 +119,7 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
                 ],
               ],
             ),
+          ),
           ),
         ),
       ),

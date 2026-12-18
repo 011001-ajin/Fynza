@@ -40,6 +40,7 @@ class ReportExportView extends ConsumerWidget {
       appBar: AppBar(title: const Text('Export financial report')),
       body: FadingScrollBoundary(
         child: ListView(
+          physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             Text(

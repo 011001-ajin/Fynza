@@ -138,11 +138,6 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Food & Dining'), findsNothing);
-      final moreButton = find.text('More (1)');
-      await tester.ensureVisible(moreButton);
-      await tester.tap(moreButton);
-      await tester.pumpAndSettle();
       expect(find.text('Salary'), findsOneWidget);
       expect(find.text('Food & Dining'), findsNothing);
 
@@ -150,76 +145,87 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('shows three recent categories with searchable More list', (
-      tester,
-    ) async {
-      final testDb = AppDatabase.forTesting(NativeDatabase.memory());
-      final categories = await testDb.select(testDb.categories).get();
-      final recentNames = [
-        'Food & Dining',
-        'Groceries',
-        'Transport',
-        'Entertainment',
-      ];
-      final now = DateTime.now();
-      for (var index = 0; index < recentNames.length; index++) {
-        final category = categories.firstWhere(
-          (item) => item.name == recentNames[index],
+    testWidgets(
+      'shows 4x2 category icon grid with searchable More bottom sheet',
+      (tester) async {
+        final testDb = AppDatabase.forTesting(NativeDatabase.memory());
+        final categories = await testDb.select(testDb.categories).get();
+        final recentNames = [
+          'Food & Dining',
+          'Groceries',
+          'Transport',
+          'Entertainment',
+        ];
+        final now = DateTime.now();
+        for (var index = 0; index < recentNames.length; index++) {
+          final category = categories.firstWhere(
+            (item) => item.name == recentNames[index],
+          );
+          await testDb
+              .into(testDb.transactions)
+              .insert(
+                TransactionsCompanion.insert(
+                  amount: 1000 + index,
+                  type: TransactionType.expense,
+                  categoryId: category.id,
+                  date: now.add(Duration(days: index)),
+                ),
+              );
+        }
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(testDb),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+            ],
+            child: const MaterialApp(home: TransactionFormScreen()),
+          ),
         );
-        await testDb
-            .into(testDb.transactions)
-            .insert(
-              TransactionsCompanion.insert(
-                amount: 1000 + index,
-                type: TransactionType.expense,
-                categoryId: category.id,
-                date: now.add(Duration(days: index)),
-              ),
-            );
-      }
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(testDb),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-          ],
-          child: const MaterialApp(home: TransactionFormScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+        expect(find.text('Entertainment'), findsOneWidget);
+        expect(find.text('Food & Dining'), findsOneWidget);
+        final moreTile = find.byKey(
+          const Key('transaction_more_categories_tile'),
+        );
+        await tester.ensureVisible(moreTile);
+        await tester.tap(moreTile);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Entertainment'), findsOneWidget);
-      expect(find.text('Food & Dining'), findsNothing);
-      final moreButton = find.text('More (5)');
-      await tester.ensureVisible(moreButton);
-      await tester.tap(moreButton);
-      await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(
+          find.byKey(const Key('category_picker_search_field')),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byKey(const Key('category_picker_search_field')),
+          'Bills',
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('category_search_field')), findsOneWidget);
-      expect(find.text('Food & Dining'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const Key('category_search_field')),
-        'Bills',
-      );
-      await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('Bills & Utilities'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('Bills & Utilities'),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Bills & Utilities'), findsOneWidget);
-      expect(find.text('Food & Dining'), findsNothing);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(Wrap).last,
-          matching: find.text('Bills & Utilities'),
-        ),
-      );
-      await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('Bills & Utilities'), findsOneWidget);
+        expect(find.text('Entertainment'), findsOneWidget);
 
-      expect(find.byKey(const Key('category_search_field')), findsNothing);
-      expect(find.text('Bills & Utilities'), findsOneWidget);
-      expect(find.text('Entertainment'), findsOneWidget);
-
-      await testDb.close();
-      await tester.pump();
-    });
+        await testDb.close();
+        await tester.pump();
+      },
+    );
   });
 }

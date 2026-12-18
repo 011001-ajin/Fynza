@@ -42,6 +42,9 @@ class AppearancePreferences {
   final AppFontWeightOption fontWeight;
   final double letterSpacingOffset;
   final double lineHeightScale;
+  final String? deviceFontPath;
+  final String? deviceFontName;
+  final String? deviceFontFamily;
   final String? customFontPath;
   final String? customFontName;
   final String? customFontFamily;
@@ -99,6 +102,9 @@ class AppearancePreferences {
     this.fontWeight = AppFontWeightOption.regular,
     this.letterSpacingOffset = 0.0,
     this.lineHeightScale = 1.0,
+    this.deviceFontPath,
+    this.deviceFontName,
+    this.deviceFontFamily,
     this.customFontPath,
     this.customFontName,
     this.customFontFamily,
@@ -134,6 +140,12 @@ class AppearancePreferences {
     this.categoryGridColumns = responsiveGridColumns,
   });
 
+  bool get hasDeviceFont =>
+      deviceFontPath != null &&
+      deviceFontPath!.isNotEmpty &&
+      deviceFontFamily != null &&
+      deviceFontFamily!.isNotEmpty;
+
   bool get hasCustomFont =>
       customFontPath != null &&
       customFontPath!.isNotEmpty &&
@@ -141,6 +153,12 @@ class AppearancePreferences {
       customFontFamily!.isNotEmpty;
 
   String get activeFontDisplayName {
+    if (fontOption == AppFontOption.device && hasDeviceFont) {
+      return deviceFontName ?? AppFontOption.device.label;
+    }
+    if (fontOption == AppFontOption.device && !hasDeviceFont) {
+      return AppFontOption.googleSans.label;
+    }
     if (fontOption == AppFontOption.custom && hasCustomFont) {
       return customFontName ?? 'Custom Font';
     }
@@ -152,12 +170,11 @@ class AppearancePreferences {
 
   String? get effectiveFontFamily {
     return switch (fontOption) {
-      AppFontOption.googleSans => AppFontOption.googleSans.fontFamily,
-      AppFontOption.systemDefault => null,
-      AppFontOption.serif => AppFontOption.serif.fontFamily,
-      AppFontOption.monospace => AppFontOption.monospace.fontFamily,
+      AppFontOption.device =>
+        hasDeviceFont ? deviceFontFamily : AppFontOption.googleSans.fontFamily,
       AppFontOption.custom =>
         hasCustomFont ? customFontFamily : AppFontOption.googleSans.fontFamily,
+      _ => fontOption.fontFamily,
     };
   }
 
@@ -229,6 +246,10 @@ class AppearancePreferences {
     AppFontWeightOption? fontWeight,
     double? letterSpacingOffset,
     double? lineHeightScale,
+    String? deviceFontPath,
+    String? deviceFontName,
+    String? deviceFontFamily,
+    bool clearDeviceFont = false,
     String? customFontPath,
     String? customFontName,
     String? customFontFamily,
@@ -278,6 +299,15 @@ class AppearancePreferences {
       lineHeightScale: (lineHeightScale ?? this.lineHeightScale)
           .clamp(minLineHeightScale, maxLineHeightScale)
           .toDouble(),
+      deviceFontPath: clearDeviceFont
+          ? null
+          : (deviceFontPath ?? this.deviceFontPath),
+      deviceFontName: clearDeviceFont
+          ? null
+          : (deviceFontName ?? this.deviceFontName),
+      deviceFontFamily: clearDeviceFont
+          ? null
+          : (deviceFontFamily ?? this.deviceFontFamily),
       customFontPath: clearCustomFont
           ? null
           : (customFontPath ?? this.customFontPath),
@@ -349,6 +379,9 @@ class AppearancePreferences {
     'fontWeight': fontWeight.name,
     'letterSpacingOffset': letterSpacingOffset,
     'lineHeightScale': lineHeightScale,
+    'deviceFontPath': deviceFontPath,
+    'deviceFontName': deviceFontName,
+    'deviceFontFamily': deviceFontFamily,
     'customFontPath': customFontPath,
     'customFontName': customFontName,
     'customFontFamily': customFontFamily,
@@ -422,6 +455,9 @@ class AppearancePreferences {
         minLineHeightScale,
         maxLineHeightScale,
       ),
+      deviceFontPath: json['deviceFontPath'] as String?,
+      deviceFontName: json['deviceFontName'] as String?,
+      deviceFontFamily: json['deviceFontFamily'] as String?,
       customFontPath: json['customFontPath'] as String?,
       customFontName: json['customFontName'] as String?,
       customFontFamily: json['customFontFamily'] as String?,
@@ -505,6 +541,9 @@ class AppearancePreferences {
           fontWeight == other.fontWeight &&
           letterSpacingOffset == other.letterSpacingOffset &&
           lineHeightScale == other.lineHeightScale &&
+          deviceFontPath == other.deviceFontPath &&
+          deviceFontName == other.deviceFontName &&
+          deviceFontFamily == other.deviceFontFamily &&
           customFontPath == other.customFontPath &&
           customFontName == other.customFontName &&
           customFontFamily == other.customFontFamily &&
@@ -552,6 +591,9 @@ class AppearancePreferences {
     fontWeight,
     letterSpacingOffset,
     lineHeightScale,
+    deviceFontPath,
+    deviceFontName,
+    deviceFontFamily,
     customFontPath,
     customFontName,
     customFontFamily,

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fynza/core/services/currency_service.dart';
 import 'package:fynza/features/backup/domain/models/auto_backup_frequency.dart';
 import 'package:fynza/core/di/database_provider.dart';
+import 'package:fynza/features/backup/domain/models/backup_export_format.dart';
 import 'package:fynza/features/backup/presentation/views/data_and_storage_view.dart';
 import 'backup_view_model_test.dart';
 
@@ -87,7 +88,7 @@ void main() {
       expect(find.text('About Data & Storage'), findsNothing);
     });
 
-    testWidgets('Backup creation offers format and user-data checklists', (
+    testWidgets('Backup creation opens bottom sheet with format cards and settings toggle', (
       tester,
     ) async {
       await tester.pumpWidget(createTestWidget());
@@ -97,6 +98,8 @@ void main() {
       await tester.tap(find.text('Create backup'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Create ZIP backup'), findsOneWidget);
       expect(find.text('Fynza backup'), findsOneWidget);
       expect(find.text('JSON'), findsOneWidget);
@@ -108,17 +111,48 @@ void main() {
         findsOneWidget,
       );
 
-      final nativeBackup = tester.widget<CheckboxListTile>(
-        find.widgetWithText(CheckboxListTile, 'Fynza backup'),
+      final nativeCard = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(
+                ValueKey('backup-format-${BackupExportFormat.fynza.name}'),
+              ),
+              matching: find.byType(Material),
+            )
+            .first,
       );
-      final userData = tester.widget<CheckboxListTile>(
+      final jsonCard = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(
+                ValueKey('backup-format-${BackupExportFormat.json.name}'),
+              ),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final userData = tester.widget<SwitchListTile>(
         find.widgetWithText(
-          CheckboxListTile,
+          SwitchListTile,
           'Include app settings & customizations',
         ),
       );
-      expect(nativeBackup.value, isTrue);
+      expect(nativeCard.shape, isA<RoundedRectangleBorder>());
+      expect(
+        (nativeCard.shape as RoundedRectangleBorder).side.color,
+        isNot(equals((jsonCard.shape as RoundedRectangleBorder).side.color)),
+      );
       expect(userData.value, isTrue);
+
+      // Toggle JSON format on and confirm backup creation runs
+      await tester.tap(
+        find.byKey(ValueKey('backup-format-${BackupExportFormat.json.name}')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create ZIP backup'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
     });
   });
 }

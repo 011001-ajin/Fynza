@@ -41,6 +41,10 @@ class DynamicColorPaletteNotifier
   }
 }
 
+final deviceFontsProvider = FutureProvider<List<DeviceFontInfo>>((ref) {
+  return ref.watch(themeRepositoryProvider).getAvailableDeviceFonts();
+});
+
 final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, AppThemeMode>(
   (ref) {
     return ThemeModeNotifier(ref.watch(themeRepositoryProvider));
@@ -78,6 +82,18 @@ class AppearancePreferencesNotifier
     AppearancePreferences Function(AppearancePreferences current) transform,
   ) async {
     final updated = transform(state);
+    await _repository.setAppearancePreferences(updated);
+    state = updated;
+  }
+
+  Future<void> selectDeviceFont(DeviceFontInfo info) async {
+    await _repository.ensureDeviceFontLoaded(info);
+    final updated = state.copyWith(
+      fontOption: AppFontOption.device,
+      deviceFontPath: info.filePath,
+      deviceFontName: info.displayName,
+      deviceFontFamily: info.familyName,
+    );
     await _repository.setAppearancePreferences(updated);
     state = updated;
   }

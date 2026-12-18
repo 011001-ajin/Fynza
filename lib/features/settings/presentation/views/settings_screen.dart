@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 import 'package:fynza/shared/widgets/fluid_segmented_control.dart';
 import '../../../../core/constants/capture_constants.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/models/app_font_settings.dart';
 import '../../../../shared/models/app_theme_mode.dart';
 import '../../../../shared/models/app_theme_style.dart';
@@ -30,6 +31,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isCurrencyExpanded = false;
   bool _isStyleExpanded = false;
   bool _isFontExpanded = false;
+  bool _isAdvancedFontExpanded = false;
   bool _isDashboardExpanded = false;
   bool _isNavigationExpanded = false;
   bool _isScreenLayoutsExpanded = false;
@@ -64,6 +66,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeNotifier = ref.read(themeModeProvider.notifier);
     final appearance = ref.watch(appearancePreferencesProvider);
     final appearanceNotifier = ref.read(appearancePreferencesProvider.notifier);
+    final deviceFontsAsync = _isFontExpanded
+        ? ref.watch(deviceFontsProvider)
+        : null;
+    final isDeviceFontsLoading = deviceFontsAsync?.isLoading ?? false;
+    final deviceFonts =
+        deviceFontsAsync?.valueOrNull ?? const <DeviceFontInfo>[];
     final dynamicPalette = ref.watch(dynamicColorPaletteProvider);
     final dynamicPaletteNotifier = ref.read(
       dynamicColorPaletteProvider.notifier,
@@ -77,31 +85,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       required AppearancePreferences Function(AppearancePreferences, bool, bool)
       update,
     }) {
-      appearanceNotifier.update((current) {
-        final dashboardEnabled = dashboardValue(current);
-        final navigationEnabled = navigationValue(current);
-        final otherAccessEnabled = fromDashboard
-            ? navigationEnabled
-            : dashboardEnabled;
+      final current = ref.read(appearancePreferencesProvider);
+      final otherAccessEnabled = fromDashboard
+          ? navigationValue(current)
+          : dashboardValue(current);
 
-        if (!value && !otherAccessEnabled) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Keep this destination available on Dashboard or in navigation.',
-              ),
-            ),
-          );
-          return current;
-        }
+      if (!value && !otherAccessEnabled) {
+        ref
+            .read(appAlertProvider.notifier)
+            .show(
+              'Keep this destination available on Dashboard or in navigation.',
+              tone: AppAlertTone.information,
+            );
+        return;
+      }
 
+      appearanceNotifier.update((state) {
+        final dashboardEnabled = dashboardValue(state);
+        final navigationEnabled = navigationValue(state);
         final showOnDashboard = fromDashboard
             ? value
             : dashboardEnabled && !value;
         final showInNavigation = fromDashboard
             ? navigationEnabled && !value
             : value;
-        return update(current, showOnDashboard, showInNavigation);
+        return update(state, showOnDashboard, showInNavigation);
       });
     }
 
@@ -360,17 +368,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             _FontCustomizationCard(
               appearance: appearance,
+              deviceFonts: deviceFonts,
+              isDeviceFontsLoading: isDeviceFontsLoading,
               isExpanded: _isFontExpanded,
+              isAdvancedExpanded: _isAdvancedFontExpanded,
               isPickingFont: _isPickingFont,
               onToggleExpanded: () {
                 setState(() {
                   _isFontExpanded = !_isFontExpanded;
                 });
               },
+              onToggleAdvanced: () {
+                setState(() {
+                  _isAdvancedFontExpanded = !_isAdvancedFontExpanded;
+                });
+              },
               onSelectFontOption: (option) {
                 appearanceNotifier.update(
                   (c) => c.copyWith(fontOption: option),
                 );
+              },
+              onSelectDeviceFont: (font) async {
+                await appearanceNotifier.selectDeviceFont(font);
               },
               onPickCustomFont: () async {
                 setState(() => _isPickingFont = true);
@@ -724,7 +743,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             _LayoutCustomizationCard(
               badgeLabel:
-                  '${appearance.budgetViewMode.label} · ${appearance.categoryViewMode.label}',
+                  '${_layoutSummary(appearance.budgetViewMode, appearance.budgetGridColumns)} · ${_layoutSummary(appearance.categoryViewMode, appearance.categoryGridColumns)}',
               isExpanded: _isScreenLayoutsExpanded,
               onToggleExpanded: () {
                 setState(() {
@@ -1470,6 +1489,14 @@ class _ExpandableVisibilityCard extends StatelessWidget {
   }
 }
 
+String _layoutSummary(ScreenViewMode mode, int columns) {
+  if (mode == ScreenViewMode.list) return 'List';
+  if (columns == AppearancePreferences.responsiveGridColumns) {
+    return 'Auto';
+  }
+  return '${columns}col';
+}
+
 class _LayoutCustomizationCard extends StatelessWidget {
   final String badgeLabel;
   final bool isExpanded;
@@ -1538,20 +1565,24 @@ class _LayoutCustomizationCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badgeLabel,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.bold,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badgeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -1572,8 +1603,9 @@ class _LayoutCustomizationCard extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: isExpanded
                 ? Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ScreenLayoutSetting(
                           title: 'Budgets',
@@ -1582,7 +1614,7 @@ class _LayoutCustomizationCard extends StatelessWidget {
                           onViewModeChanged: onBudgetViewModeChanged,
                           onGridColumnsChanged: onBudgetGridColumnsChanged,
                         ),
-                        const Divider(height: 24),
+                        const Divider(height: 28),
                         _ScreenLayoutSetting(
                           title: 'Categories',
                           viewMode: categoryViewMode,
@@ -1619,52 +1651,107 @@ class _ScreenLayoutSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isAuto = gridColumns == AppearancePreferences.responsiveGridColumns;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        FluidSegmentedControl<ScreenViewMode>(
-          items: ScreenViewMode.values,
-          selectedItem: viewMode,
-          onSelectedItemChanged: onViewModeChanged,
-          labelBuilder: (mode) => mode.label,
-          iconBuilder: (mode) => mode == ScreenViewMode.list
-              ? Icons.view_list_outlined
-              : Icons.grid_view_rounded,
-        ),
-        if (viewMode == ScreenViewMode.grid) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Columns per row',
-                  style: theme.textTheme.bodyMedium,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: AppearancePreferences.gridColumnOptions
-                    .map(
-                      (columns) => ButtonSegment<int>(
-                        value: columns,
-                        label: Text(
-                          columns == AppearancePreferences.responsiveGridColumns
+            ),
+            const SizedBox(width: 8),
+            Text(
+              viewMode == ScreenViewMode.list
+                  ? 'List view'
+                  : (isAuto ? 'Auto columns' : '$gridColumns columns'),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: FluidSegmentedControl<ScreenViewMode>(
+            padding: EdgeInsets.zero,
+            items: ScreenViewMode.values,
+            selectedItem: viewMode,
+            onSelectedItemChanged: onViewModeChanged,
+            labelBuilder: (mode) => mode.label,
+            iconBuilder: (mode) => mode == ScreenViewMode.list
+                ? Icons.view_list_outlined
+                : Icons.grid_view_rounded,
+          ),
+        ),
+        ClipRect(
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: viewMode == ScreenViewMode.grid
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Columns per row',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (isAuto) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Fits screen width',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FluidSegmentedControl<int>(
+                          padding: EdgeInsets.zero,
+                          items: AppearancePreferences.gridColumnOptions,
+                          selectedItem: gridColumns,
+                          onSelectedItemChanged: onGridColumnsChanged,
+                          labelBuilder: (columns) =>
+                              columns ==
+                                  AppearancePreferences.responsiveGridColumns
                               ? 'Auto'
                               : '$columns',
                         ),
                       ),
-                    )
-                    .toList(),
-                selected: {gridColumns},
-                onSelectionChanged: (selection) =>
-                    onGridColumnsChanged(selection.first),
-              ),
-            ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -1771,9 +1858,11 @@ class _DashboardChartOptionSheet extends StatelessWidget {
             constraints: BoxConstraints(
               maxHeight: MediaQuery.sizeOf(context).height * 0.65,
             ),
-            child: GridView.builder(
-              shrinkWrap: true,
-              itemCount: DashboardChartOption.values.length,
+            child: FadingScrollBoundary(
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                itemCount: DashboardChartOption.values.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisExtent: 86,
@@ -1835,6 +1924,7 @@ class _DashboardChartOptionSheet extends StatelessWidget {
                   ),
                 );
               },
+            ),
             ),
           ),
         ],
@@ -2026,29 +2116,28 @@ class _ThemeStyleCard extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 12),
                           Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: 12,
+                            runSpacing: 12,
                             children: AppThemeStyle.presetStyles.map((style) {
                               final isSelected = style == selectedStyle;
                               final swatchColor = Color(style.seedColorValue);
-                              return ChoiceChip(
-                                avatar: Container(
-                                  width: 16,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                    color: swatchColor,
-                                    shape: BoxShape.circle,
-                                  ),
+                              return IconButton(
+                                key: ValueKey('theme-palette-${style.name}'),
+                                tooltip: style.label,
+                                onPressed: () => onSelectStyle(style),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  backgroundColor: swatchColor,
+                                  foregroundColor:
+                                      swatchColor.computeLuminance() > 0.42
+                                      ? theme.colorScheme.onSurface
+                                      : AppTheme.pureWhite,
                                 ),
-                                label: Text(style.label),
-                                selected: isSelected,
-                                onSelected: (selected) {
-                                  if (selected) {
-                                    onSelectStyle(style);
-                                  }
-                                },
+                                icon: Icon(
+                                  isSelected ? Icons.check : Icons.circle,
+                                ),
                               );
                             }).toList(),
                           ),
@@ -2066,10 +2155,15 @@ class _ThemeStyleCard extends StatelessWidget {
 
 class _FontCustomizationCard extends StatelessWidget {
   final AppearancePreferences appearance;
+  final List<DeviceFontInfo> deviceFonts;
+  final bool isDeviceFontsLoading;
   final bool isExpanded;
+  final bool isAdvancedExpanded;
   final bool isPickingFont;
   final VoidCallback onToggleExpanded;
+  final VoidCallback onToggleAdvanced;
   final ValueChanged<AppFontOption> onSelectFontOption;
+  final ValueChanged<DeviceFontInfo> onSelectDeviceFont;
   final VoidCallback onPickCustomFont;
   final VoidCallback onRemoveCustomFont;
   final ValueChanged<AppFontWeightOption> onWeightChanged;
@@ -2080,10 +2174,15 @@ class _FontCustomizationCard extends StatelessWidget {
 
   const _FontCustomizationCard({
     required this.appearance,
+    required this.deviceFonts,
+    required this.isDeviceFontsLoading,
     required this.isExpanded,
+    required this.isAdvancedExpanded,
     required this.isPickingFont,
     required this.onToggleExpanded,
+    required this.onToggleAdvanced,
     required this.onSelectFontOption,
+    required this.onSelectDeviceFont,
     required this.onPickCustomFont,
     required this.onRemoveCustomFont,
     required this.onWeightChanged,
@@ -2093,15 +2192,58 @@ class _FontCustomizationCard extends StatelessWidget {
     required this.onResetFont,
   });
 
+  TextStyle _fontPreviewStyle(ThemeData theme, String? fontFamily) {
+    final base = theme.textTheme.bodyLarge;
+    return TextStyle(
+      inherit: false,
+      fontFamily: fontFamily,
+      fontSize: base?.fontSize ?? 16,
+      fontWeight: FontWeight.w500,
+      color: theme.colorScheme.onSurface,
+    );
+  }
+
+  String _selectedDropdownKey() {
+    if (appearance.fontOption == AppFontOption.custom &&
+        appearance.hasCustomFont) {
+      return 'custom';
+    }
+    if (appearance.fontOption == AppFontOption.device &&
+        appearance.hasDeviceFont) {
+      return 'device:${appearance.deviceFontPath}';
+    }
+    if (appearance.fontOption == AppFontOption.custom ||
+        appearance.fontOption == AppFontOption.device) {
+      return 'builtin:${AppFontOption.googleSans.name}';
+    }
+    return 'builtin:${appearance.fontOption.name}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final builtInFonts = [
-      AppFontOption.googleSans,
-      AppFontOption.systemDefault,
-      AppFontOption.serif,
-      AppFontOption.monospace,
+    final effectiveDeviceFonts = <DeviceFontInfo>[
+      if (appearance.hasDeviceFont &&
+          !deviceFonts.any((f) => f.filePath == appearance.deviceFontPath))
+        DeviceFontInfo(
+          filePath: appearance.deviceFontPath!,
+          displayName: appearance.deviceFontName ?? 'Device Font',
+          familyName: appearance.deviceFontFamily!,
+        ),
+      ...deviceFonts,
     ];
+    final deviceFontByKey = <String, DeviceFontInfo>{
+      for (final font in effectiveDeviceFonts) 'device:${font.filePath}': font,
+    };
+    final builtInByKey = <String, AppFontOption>{
+      for (final option in AppFontOption.builtInFonts)
+        'builtin:${option.name}': option,
+    };
+    final selectedKey = _selectedDropdownKey();
+    final totalAvailableFonts =
+        AppFontOption.builtInFonts.length +
+        effectiveDeviceFonts.length +
+        (appearance.hasCustomFont ? 1 : 0);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -2212,73 +2354,236 @@ class _FontCustomizationCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Text(
-                            'Font family',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                          Row(
                             children: [
-                              for (final option in builtInFonts)
-                                ChoiceChip(
-                                  label: Text(option.label),
-                                  selected: appearance.fontOption == option,
-                                  onSelected: (selected) {
-                                    if (selected) onSelectFontOption(option);
-                                  },
-                                ),
-                              if (appearance.hasCustomFont)
-                                ChoiceChip(
-                                  label: Text(
-                                    appearance.customFontName ?? 'Custom Font',
-                                  ),
-                                  selected:
-                                      appearance.fontOption ==
-                                      AppFontOption.custom,
-                                  onSelected: (selected) {
-                                    if (selected) {
-                                      onSelectFontOption(AppFontOption.custom);
-                                    }
-                                  },
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: isPickingFont
-                                    ? null
-                                    : onPickCustomFont,
-                                icon: isPickingFont
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(Icons.upload_file_outlined),
-                                label: Text(
-                                  appearance.hasCustomFont
-                                      ? 'Change custom font'
-                                      : 'Import .ttf / .otf font',
+                              Text(
+                                'Font family',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
+                              const Spacer(),
+                              Text(
+                                isDeviceFontsLoading
+                                    ? 'Scanning device fonts...'
+                                    : '$totalAvailableFonts fonts available',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(
+                              '${selectedKey}_${effectiveDeviceFonts.length}_${appearance.customFontFamily ?? ''}',
+                            ),
+                            initialValue: selectedKey,
+                            isExpanded: true,
+                            menuMaxHeight: 380,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            items: [
+                              for (final option in AppFontOption.builtInFonts)
+                                DropdownMenuItem<String>(
+                                  value: 'builtin:${option.name}',
+                                  child: Text(
+                                    option.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _fontPreviewStyle(
+                                      theme,
+                                      option.fontFamily,
+                                    ),
+                                  ),
+                                ),
+                              for (final font in effectiveDeviceFonts)
+                                DropdownMenuItem<String>(
+                                  value: 'device:${font.filePath}',
+                                  child: Text(
+                                    font.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _fontPreviewStyle(
+                                      theme,
+                                      font.familyName,
+                                    ),
+                                  ),
+                                ),
                               if (appearance.hasCustomFont)
-                                TextButton(
-                                  onPressed: onRemoveCustomFont,
-                                  child: const Text('Remove'),
+                                DropdownMenuItem<String>(
+                                  value: 'custom',
+                                  child: Text(
+                                    appearance.customFontName ?? 'Custom Font',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _fontPreviewStyle(
+                                      theme,
+                                      appearance.customFontFamily,
+                                    ),
+                                  ),
                                 ),
                             ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              if (value == 'custom') {
+                                onSelectFontOption(AppFontOption.custom);
+                                return;
+                              }
+                              final builtIn = builtInByKey[value];
+                              if (builtIn != null) {
+                                onSelectFontOption(builtIn);
+                                return;
+                              }
+                              final deviceFont = deviceFontByKey[value];
+                              if (deviceFont != null) {
+                                onSelectDeviceFont(deviceFont);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Material(
+                                  type: MaterialType.transparency,
+                                  child: InkWell(
+                                    onTap: onToggleAdvanced,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.tune_rounded,
+                                            size: 18,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Advanced',
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                ),
+                                                Text(
+                                                  appearance.hasCustomFont
+                                                      ? 'Custom font: ${appearance.customFontName}'
+                                                      : 'Import custom .ttf / .otf font',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            isAdvancedExpanded
+                                                ? Icons.keyboard_arrow_up_rounded
+                                                : Icons
+                                                      .keyboard_arrow_down_rounded,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeInOut,
+                                  alignment: Alignment.topCenter,
+                                  child: isAdvancedExpanded
+                                      ? Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            12,
+                                            0,
+                                            12,
+                                            12,
+                                          ),
+                                          child: Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              OutlinedButton.icon(
+                                                onPressed: isPickingFont
+                                                    ? null
+                                                    : onPickCustomFont,
+                                                icon: isPickingFont
+                                                    ? const SizedBox(
+                                                        width: 16,
+                                                        height: 16,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                              strokeWidth: 2,
+                                                            ),
+                                                      )
+                                                    : const Icon(
+                                                        Icons
+                                                            .upload_file_outlined,
+                                                      ),
+                                                label: Text(
+                                                  appearance.hasCustomFont
+                                                      ? 'Change custom font'
+                                                      : 'Import .ttf / .otf font',
+                                                ),
+                                              ),
+                                              if (appearance.hasCustomFont)
+                                                TextButton(
+                                                  onPressed: onRemoveCustomFont,
+                                                  child: const Text('Remove'),
+                                                ),
+                                            ],
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Text(

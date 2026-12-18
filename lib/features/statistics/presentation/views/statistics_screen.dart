@@ -66,6 +66,7 @@ class _StatisticsContent extends StatelessWidget {
     final theme = Theme.of(context);
 
     return ListView(
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
         Text(

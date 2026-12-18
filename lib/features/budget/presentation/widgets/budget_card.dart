@@ -34,11 +34,11 @@ class BudgetCard extends ConsumerWidget {
     final isOver = overview.isOverBudget;
     final percentInt = (progress * 100).toInt();
 
-    final statusColor = isOver
-        ? AppTheme.expenseAmountColor(theme.brightness)
-        : (progress >= 0.8
-              ? AppTheme.budgetWarningAccent
-              : AppTheme.incomeAmountColor(theme.brightness));
+    final statusColor = SpringProgressBar.colorForValue(
+      theme.colorScheme,
+      progress,
+      isOverBudget: isOver,
+    );
 
     if (isListLayout) {
       return Card(
@@ -118,7 +118,11 @@ class BudgetCard extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      SpringProgressBar(value: progress, height: 6),
+                      SpringProgressBar(
+                        value: progress,
+                        isOverBudget: isOver,
+                        height: 6,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         isOver
@@ -228,7 +232,11 @@ class BudgetCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                SpringProgressBar(value: progress, height: 6),
+                SpringProgressBar(
+                  value: progress,
+                  isOverBudget: isOver,
+                  height: 6,
+                ),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -346,7 +354,11 @@ class BudgetCard extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              SpringProgressBar(value: progress, height: 8),
+              SpringProgressBar(
+                value: progress,
+                isOverBudget: isOver,
+                height: 8,
+              ),
               const SizedBox(height: 6),
               Row(
                 children: [

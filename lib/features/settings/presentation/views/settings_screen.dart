@@ -15,6 +15,7 @@ import '../../../../shared/models/app_currency.dart';
 import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/auto_capture_enabled_provider.dart';
 import '../../../../shared/providers/theme_provider.dart';
+import '../../../../shared/widgets/category_icon.dart';
 import '../../../../core/di/database_provider.dart'
     show transactionImportRepositoryProvider;
 import '../../../../features/transaction_import/domain/models/transaction_import.dart';
@@ -31,6 +32,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isCurrencyExpanded = false;
   bool _isStyleExpanded = false;
   bool _isFontExpanded = false;
+  bool _isCategoryIconShapeExpanded = false;
   bool _isAdvancedFontExpanded = false;
   bool _isDashboardExpanded = false;
   bool _isNavigationExpanded = false;
@@ -80,35 +82,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     void updateDestinationAccess({
       required bool value,
       required bool fromDashboard,
-      required bool Function(AppearancePreferences) dashboardValue,
-      required bool Function(AppearancePreferences) navigationValue,
       required AppearancePreferences Function(AppearancePreferences, bool, bool)
       update,
     }) {
-      final current = ref.read(appearancePreferencesProvider);
-      final otherAccessEnabled = fromDashboard
-          ? navigationValue(current)
-          : dashboardValue(current);
-
-      if (!value && !otherAccessEnabled) {
-        ref
-            .read(appAlertProvider.notifier)
-            .show(
-              'Keep this destination available on Dashboard or in navigation.',
-              tone: AppAlertTone.information,
-            );
-        return;
-      }
-
       appearanceNotifier.update((state) {
-        final dashboardEnabled = dashboardValue(state);
-        final navigationEnabled = navigationValue(state);
-        final showOnDashboard = fromDashboard
-            ? value
-            : dashboardEnabled && !value;
-        final showInNavigation = fromDashboard
-            ? navigationEnabled && !value
-            : value;
+        // Keep exactly one placement enabled. Turning the active placement off
+        // automatically moves this destination to its counterpart.
+        final showOnDashboard = fromDashboard ? value : !value;
+        final showInNavigation = !showOnDashboard;
         return update(state, showOnDashboard, showInNavigation);
       });
     }
@@ -447,6 +428,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
               onResetFont: () => appearanceNotifier.resetTypography(),
             ),
+            _CategoryIconShapeCard(
+              selectedShape: appearance.categoryIconShape,
+              isExpanded: _isCategoryIconShapeExpanded,
+              onToggleExpanded: () {
+                setState(() {
+                  _isCategoryIconShapeExpanded = !_isCategoryIconShapeExpanded;
+                });
+              },
+              onSelected: (shape) => appearanceNotifier.update(
+                (current) => current.copyWith(categoryIconShape: shape),
+              ),
+            ),
             _ExpandableVisibilityCard(
               icon: Icons.dashboard_customize_outlined,
               title: 'Dashboard layout',
@@ -536,10 +529,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: true,
-                        dashboardValue: (current) =>
-                            current.showDashboardBudgets,
-                        navigationValue: (current) =>
-                            current.showBudgetNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardBudgets: dashboard,
@@ -555,10 +544,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: true,
-                        dashboardValue: (current) =>
-                            current.showDashboardCategories,
-                        navigationValue: (current) =>
-                            current.showCategoryNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardCategories: dashboard,
@@ -583,10 +568,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: true,
-                        dashboardValue: (current) =>
-                            current.showDashboardTransactionsShortcut,
-                        navigationValue: (current) =>
-                            current.showTransactionsNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardTransactionsShortcut: dashboard,
@@ -602,10 +583,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: true,
-                        dashboardValue: (current) =>
-                            current.showDashboardStatsShortcut,
-                        navigationValue: (current) =>
-                            current.showStatsNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardStatsShortcut: dashboard,
@@ -666,10 +643,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: false,
-                        dashboardValue: (current) =>
-                            current.showDashboardTransactionsShortcut,
-                        navigationValue: (current) =>
-                            current.showTransactionsNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardTransactionsShortcut: dashboard,
@@ -686,10 +659,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: false,
-                        dashboardValue: (current) =>
-                            current.showDashboardStatsShortcut,
-                        navigationValue: (current) =>
-                            current.showStatsNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardStatsShortcut: dashboard,
@@ -706,10 +675,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: false,
-                        dashboardValue: (current) =>
-                            current.showDashboardBudgets,
-                        navigationValue: (current) =>
-                            current.showBudgetNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardBudgets: dashboard,
@@ -726,10 +691,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => updateDestinationAccess(
                         value: value,
                         fromDashboard: false,
-                        dashboardValue: (current) =>
-                            current.showDashboardCategories,
-                        navigationValue: (current) =>
-                            current.showCategoryNavigationShortcut,
                         update: (current, dashboard, navigation) =>
                             current.copyWith(
                               showDashboardCategories: dashboard,
@@ -1566,22 +1527,22 @@ class _LayoutCustomizationCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      maxLines: 1,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.bold,
                       ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        badgeLabel,
-                        maxLines: 1,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Icon(
@@ -1860,68 +1821,68 @@ class _DashboardChartOptionSheet extends StatelessWidget {
                 shrinkWrap: true,
                 physics: const BouncingScrollPhysics(),
                 itemCount: DashboardChartOption.values.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: 86,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-              ),
-              itemBuilder: (context, index) {
-                final option = DashboardChartOption.values[index];
-                final isSelected = option == selectedOption;
-                return Material(
-                  color: isSelected
-                      ? colorScheme.primaryContainer
-                      : colorScheme.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: isSelected
-                          ? colorScheme.primary
-                          : colorScheme.outlineVariant,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('dashboard-chart-${option.name}'),
-                    onTap: () => Navigator.of(context).pop(option),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _dashboardChartIcon(option),
-                            color: isSelected
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              option.label,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: isSelected
-                                    ? colorScheme.onPrimaryContainer
-                                    : colorScheme.onSurface,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle_rounded,
-                              size: 18,
-                              color: colorScheme.primary,
-                            ),
-                        ],
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisExtent: 86,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                ),
+                itemBuilder: (context, index) {
+                  final option = DashboardChartOption.values[index];
+                  final isSelected = option == selectedOption;
+                  return Material(
+                    color: isSelected
+                        ? colorScheme.primaryContainer
+                        : colorScheme.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.outlineVariant,
                       ),
                     ),
-                  ),
-                );
-              },
-            ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: ValueKey('dashboard-chart-${option.name}'),
+                      onTap: () => Navigator.of(context).pop(option),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _dashboardChartIcon(option),
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                option.label,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: isSelected
+                                      ? colorScheme.onPrimaryContainer
+                                      : colorScheme.onSurface,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 18,
+                                color: colorScheme.primary,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -1941,6 +1902,177 @@ IconData _dashboardChartIcon(DashboardChartOption option) => switch (option) {
   DashboardChartOption.budgetUtilization =>
     Icons.account_balance_wallet_outlined,
 };
+
+class _CategoryIconShapeCard extends StatelessWidget {
+  final CategoryIconShape selectedShape;
+  final bool isExpanded;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<CategoryIconShape> onSelected;
+
+  const _CategoryIconShapeCard({
+    required this.selectedShape,
+    required this.isExpanded,
+    required this.onToggleExpanded,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            key: const Key('category-icon-shape-dropdown'),
+            onTap: onToggleExpanded,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.category_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Category icon shape',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Applied across category icons in the app',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      selectedShape.label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: isExpanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: CategoryIconShape.values
+                          .map((shape) {
+                            final isSelected = shape == selectedShape;
+                            return Semantics(
+                              button: true,
+                              selected: isSelected,
+                              label: '${shape.label} category icon shape',
+                              child: InkWell(
+                                key: ValueKey(
+                                  'category-icon-shape-${shape.name}',
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => onSelected(shape),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  curve: Curves.easeOutCubic,
+                                  width: 82,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? theme.colorScheme.secondaryContainer
+                                        : theme.colorScheme.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CategoryIcon(
+                                        iconKey: 'restaurant',
+                                        colorValue: theme.colorScheme.primary
+                                            .toARGB32(),
+                                        size: 36,
+                                        shape: shape,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        shape.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: isSelected
+                                                  ? theme
+                                                        .colorScheme
+                                                        .onSecondaryContainer
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.normal,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          })
+                          .toList(growable: false),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _ThemeStyleCard extends StatelessWidget {
   final AppThemeStyle selectedStyle;
@@ -2516,7 +2648,8 @@ class _FontCustomizationCard extends StatelessWidget {
                                           const SizedBox(width: 8),
                                           Icon(
                                             isAdvancedExpanded
-                                                ? Icons.keyboard_arrow_up_rounded
+                                                ? Icons
+                                                      .keyboard_arrow_up_rounded
                                                 : Icons
                                                       .keyboard_arrow_down_rounded,
                                             color: theme

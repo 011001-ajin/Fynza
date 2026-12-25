@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../domain/models/backup_file_info.dart';
 
 class RestoreBottomSheet extends StatelessWidget {
@@ -178,17 +179,17 @@ class RestoreBottomSheet extends StatelessWidget {
                                   children: [
                                     Icon(
                                       Icons.delete_outline,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
+                                      color: AppTheme.expenseAmountColor(
+                                        Theme.of(context).brightness,
+                                      ),
                                     ),
                                     SizedBox(width: 8),
                                     Text(
                                       'Delete',
                                       style: TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.error,
+                                        color: AppTheme.expenseAmountColor(
+                                          Theme.of(context).brightness,
+                                        ),
                                       ),
                                     ),
                                   ],

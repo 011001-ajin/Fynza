@@ -32,6 +32,7 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
   TransactionType? _defaultType;
   String? _fileName;
   String? _error;
+  String? _templateMessage;
   bool _isLoading = false;
   bool _isPreviewing = false;
   bool _isImporting = false;
@@ -62,15 +63,42 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Import CSV or Excel (.xlsx) files exported from Google Sheets or LibreOffice. Transactions are added in your current app currency; existing data and settings are not replaced.',
+                  'Import CSV or Excel (.xlsx) files exported from Google Sheets or LibreOffice. Amounts use your current Fynza currency; no currency conversion is performed.',
                   style: theme.textTheme.bodyMedium,
                 ),
+                const SizedBox(height: 8),
+                _templateInstructions(theme),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _isLoading || _isImporting ? null : _pickFile,
                   icon: const Icon(Icons.file_open_outlined),
                   label: Text(_fileName ?? 'Choose CSV or XLSX file'),
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _isLoading || _isImporting
+                          ? null
+                          : () => _downloadTemplate(asExcel: true),
+                      icon: const Icon(Icons.table_view_outlined),
+                      label: const Text('Excel template'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _isLoading || _isImporting
+                          ? null
+                          : () => _downloadTemplate(asExcel: false),
+                      icon: const Icon(Icons.download_outlined),
+                      label: const Text('CSV template'),
+                    ),
+                  ],
+                ),
+                if (_templateMessage case final message?) ...[
+                  const SizedBox(height: 4),
+                  Text(message, style: theme.textTheme.bodySmall),
+                ],
                 if (_isLoading) ...[
                   const SizedBox(height: 12),
                   const LinearProgressIndicator(),
@@ -100,7 +128,7 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
                   Text(
                     _columns[ImportColumn.type] == null
                         ? 'Choose a default type or infer it from the amount sign.'
-                        : 'Amounts are read as currency values and converted to the app currency’s smallest unit.',
+                        : 'Amounts are interpreted in your current Fynza currency and stored in its smallest unit. No currency conversion is performed.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -146,6 +174,74 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
           label: Text('Import $_importableCount'),
         ),
       ],
+    );
+  }
+
+  Widget _templateInstructions(ThemeData theme) {
+    const steps = [
+      (
+        'Download a template',
+        'Choose Excel for category dropdowns, or CSV for a simple spreadsheet.',
+      ),
+      (
+        'Fill in your transactions',
+        'In Excel, use the Transactions sheet and keep its header row unchanged. Add one transaction per row.',
+      ),
+      (
+        'Use the expected values',
+        'Enter dates as YYYY-MM-DD, positive amounts in your current Fynza currency, Type as Expense or Income, and an existing category name. Note is optional.',
+      ),
+      (
+        'Save and choose the file',
+        'Save your spreadsheet, then tap Choose CSV or XLSX file. For Excel, import the workbook with its Transactions sheet first.',
+      ),
+      (
+        'Review and import',
+        'Match columns and categories, review invalid rows and possible duplicates, then tap Import. Correct mappings here or edit the source file and choose it again.',
+      ),
+    ];
+
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        leading: Icon(
+          Icons.help_outline_rounded,
+          color: theme.colorScheme.primary,
+        ),
+        title: const Text('How to use the template'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [
+          for (var index = 0; index < steps.length; index++)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    child: Text('${index + 1}', style: theme.textTheme.labelSmall),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(steps[index].$1, style: theme.textTheme.labelLarge),
+                        Text(
+                          steps[index].$2,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -456,6 +552,43 @@ class _TransactionImportDialogState extends State<TransactionImportDialog> {
       setState(() {
         _isLoading = false;
         _error = 'Could not read the file: $error';
+      });
+    }
+  }
+
+  Future<void> _downloadTemplate({required bool asExcel}) async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _templateMessage = null;
+    });
+    try {
+      final categories = asExcel
+          ? await widget.repository.getCategories()
+          : const <ImportCategory>[];
+      final bytes = asExcel
+          ? widget.repository.buildExcelTemplate(categories)
+          : widget.repository.buildCsvTemplate();
+      final extension = asExcel ? 'xlsx' : 'csv';
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save Fynza transaction template',
+        fileName: 'fynza_transaction_template.$extension',
+        type: FileType.custom,
+        allowedExtensions: [extension],
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _templateMessage = path == null
+            ? null
+            : 'Template saved. Add your rows, then choose the file above.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = 'Could not save the template: $error';
       });
     }
   }

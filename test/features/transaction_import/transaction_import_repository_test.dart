@@ -175,4 +175,42 @@ void main() {
     expect(table.headers, ['Date', 'Amount', 'Type', 'Category']);
     expect(table.rows.single, ['2026-03-05', '8.50', 'Income', 'Salary']);
   });
+
+  test('builds an Excel template with personal categories and dropdowns', () async {
+    final categories = await repository.getCategories();
+    final bytes = repository.buildExcelTemplate(categories);
+    final workbook = Excel.decodeBytes(bytes);
+    final transactions = workbook.tables['Transactions']!;
+    final categorySheet = workbook.tables['Categories']!;
+
+    expect(workbook.tables.keys, containsAll(['Transactions', 'Categories', 'Instructions']));
+    expect(
+      transactions.rows.first
+          .map((cell) => (cell?.value as TextCellValue).value.text)
+          .toList(),
+      ['Date', 'Amount', 'Type', 'Category', 'Note'],
+    );
+    expect(categorySheet.rows.length, categories.length + 1);
+    expect(
+      transactions.getDataValidation(
+        CellIndex.indexByString('C2'),
+        end: CellIndex.indexByString('C501'),
+      )?.type,
+      DataValidationType.list,
+    );
+    expect(
+      transactions.getDataValidation(
+        CellIndex.indexByString('D2'),
+        end: CellIndex.indexByString('D501'),
+      )?.type,
+      DataValidationType.list,
+    );
+  });
+
+  test('builds a CSV template with the import headers only', () {
+    expect(
+      utf8.decode(repository.buildCsvTemplate()),
+      'Date,Amount,Type,Category,Note\r\n',
+    );
+  });
 }

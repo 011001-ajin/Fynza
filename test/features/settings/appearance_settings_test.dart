@@ -250,6 +250,7 @@ void main() {
       budgetGridColumns: 4,
       categoryViewMode: ScreenViewMode.grid,
       categoryGridColumns: 2,
+      categoryIconShape: CategoryIconShape.hexagon,
     );
     await service.setAppearancePreferences(custom);
     expect(service.getAppearancePreferences(), custom);
@@ -288,6 +289,7 @@ void main() {
         preferences.copyWith(categoryGridColumns: 8).categoryGridColumns,
         4,
       );
+      expect(preferences.categoryIconShape, CategoryIconShape.roundedSquare);
     },
   );
 
@@ -312,6 +314,29 @@ void main() {
       );
       await _pumpUi(tester);
 
+      final settingsScrollable = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Category icon shape'),
+        250,
+        scrollable: settingsScrollable.first,
+      );
+      await _pumpUi(tester);
+      await tester.tap(find.byKey(const Key('category-icon-shape-dropdown')));
+      await _pumpUi(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('category-icon-shape-hexagon')),
+      );
+      await _pumpUi(tester);
+      expect(
+        AppearancePreferences.decode(
+          prefs.getString('app_appearance_preferences'),
+        ).categoryIconShape,
+        CategoryIconShape.hexagon,
+      );
+
       // Default style is Honey Amber with Google Sans
       MaterialApp app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(
@@ -321,6 +346,8 @@ void main() {
       expect(app.theme?.textTheme.bodyMedium?.fontFamily, 'Google Sans');
 
       // Expand Style & colors and pick Sage Green
+      await tester.drag(settingsScrollable.first, const Offset(0, 2400));
+      await _pumpUi(tester);
       await tester.ensureVisible(find.text('Style & colors'));
       await _pumpUi(tester);
       await tester.tap(find.text('Style & colors'));
@@ -530,12 +557,20 @@ void main() {
         ),
       );
       await _pumpUi(tester);
+      final settingsScrollable = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
 
       // Open Settings -> expand Dashboard layout and Stats & charts
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await _pumpUi(tester);
 
-      await tester.ensureVisible(find.text('Dashboard layout'));
+      await tester.scrollUntilVisible(
+        find.text('Dashboard layout'),
+        250,
+        scrollable: settingsScrollable.first,
+      );
       await _pumpUi(tester);
       await tester.tap(find.text('Dashboard layout'));
       await _pumpUi(tester);
@@ -580,10 +615,6 @@ void main() {
       await tester.tap(find.text('Dashboard chart'));
       await _pumpUi(tester);
 
-      final settingsScrollable = find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byType(Scrollable),
-      );
       await tester.scrollUntilVisible(
         find.text('Stats & charts'),
         250,

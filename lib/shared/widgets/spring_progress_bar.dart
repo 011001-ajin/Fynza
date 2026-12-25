@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+
 class SpringProgressBar extends StatelessWidget {
   final double value;
   final bool isOverBudget;
@@ -14,14 +16,14 @@ class SpringProgressBar extends StatelessWidget {
     this.backgroundColor,
   });
 
-  /// Matches the Statistics Budget Utilization color tokens (`primary`, `tertiary`, `error`).
+  /// Uses the expense color only when the budget is exceeded.
   static Color colorForValue(
     ColorScheme colorScheme,
     double value, {
     bool isOverBudget = false,
   }) {
     if (isOverBudget || value > 1) {
-      return colorScheme.error;
+      return AppTheme.expenseAmountColor(colorScheme.brightness);
     }
     if (value >= 0.8) {
       return colorScheme.tertiary;

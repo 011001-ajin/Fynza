@@ -158,357 +158,370 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         },
         child: FadingScrollBoundary(
           child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Fluid Segmented Type Control: Expense / Income
-              FluidSegmentedControl<TransactionType>(
-                padding: EdgeInsets.zero,
-                items: const [TransactionType.expense, TransactionType.income],
-                selectedItem: formState.type,
-                onSelectedItemChanged: (type) => formNotifier.setType(type),
-                labelBuilder: (type) => type.isExpense ? 'Expense' : 'Income',
-                iconBuilder: (type) => type.isExpense
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_downward_rounded,
-              ),
-              const SizedBox(height: 20),
-
-              // Hero Optical Amount Display Card
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? theme.colorScheme.surfaceContainerHighest.withValues(
-                          alpha: 0.35,
-                        )
-                      : theme.colorScheme.surfaceContainerHigh.withValues(
-                          alpha: 0.45,
-                        ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark
-                        ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.04),
-                  ),
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Fluid Segmented Type Control: Expense / Income
+                FluidSegmentedControl<TransactionType>(
+                  padding: EdgeInsets.zero,
+                  enableSwipeNavigation: false,
+                  items: const [
+                    TransactionType.expense,
+                    TransactionType.income,
+                  ],
+                  selectedItem: formState.type,
+                  onSelectedItemChanged: (type) => formNotifier.setType(type),
+                  labelBuilder: (type) => type.isExpense ? 'Expense' : 'Income',
+                  iconBuilder: (type) => type.isExpense
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Amount',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
+                const SizedBox(height: 20),
+
+                // Hero Optical Amount Display Card
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? theme.colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.35,
+                          )
+                        : theme.colorScheme.surfaceContainerHigh.withValues(
+                            alpha: 0.45,
                           ),
-                        ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _amountController,
-                          builder: (context, value, _) {
-                            if (value.text.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return IconButton(
-                              tooltip: 'Clear amount',
-                              onPressed: () {
-                                _amountController.clear();
-                                _onAmountChanged('');
-                              },
-                              icon: const Icon(Icons.clear),
-                            );
-                          },
-                        ),
-                      ],
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isDark
+                          ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.04),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _amountController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: amountColor,
-                        letterSpacing: -1.0,
-                      ),
-                      cursorRadius: const Radius.circular(2),
-                      decoration: InputDecoration(
-                        prefixText: '${currency.symbol} ',
-                        prefixStyle: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: amountColor.withValues(alpha: 0.7),
-                          letterSpacing: -1.0,
-                        ),
-                        hintText: '0.00',
-                        hintStyle: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          letterSpacing: -1.0,
-                        ),
-                      ),
-                      onChanged: _onAmountChanged,
-                    ),
-                    const SizedBox(height: 16),
-                    // Quick increment chips
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _QuickAmountChip(
-                            label: '+50',
-                            onTap: () => _addAmount(50),
+                          Text(
+                            'Amount',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          _QuickAmountChip(
-                            label: '+100',
-                            onTap: () => _addAmount(100),
-                          ),
-                          const SizedBox(width: 8),
-                          _QuickAmountChip(
-                            label: '+500',
-                            onTap: () => _addAmount(500),
-                          ),
-                          const SizedBox(width: 8),
-                          _QuickAmountChip(
-                            label: '+1,000',
-                            onTap: () => _addAmount(1000),
-                          ),
-                          const SizedBox(width: 8),
-                          _QuickAmountChip(
-                            label: '+5,000',
-                            onTap: () => _addAmount(5000),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _amountController,
+                            builder: (context, value, _) {
+                              if (value.text.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return IconButton(
+                                tooltip: 'Clear amount',
+                                onPressed: () {
+                                  _amountController.clear();
+                                  _onAmountChanged('');
+                                },
+                                icon: const Icon(Icons.clear),
+                              );
+                            },
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Category Picker
-              Text(
-                'Category',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.1,
-                ),
-              ),
-              const SizedBox(height: 12),
-              categoriesState.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (err, _) => Text('Error loading categories: $err'),
-                data: (categories) {
-                  final filtered = categories
-                      .where(
-                        (c) =>
-                            c.isIncome ==
-                            (formState.type == TransactionType.income),
-                      )
-                      .toList();
-
-                  if (filtered.isEmpty) {
-                    return Text(
-                      'No categories available for this type.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    );
-                  }
-
-                  final recentIds = formState.recentCategoryIds;
-                  final recentCategories = <Category>[];
-                  for (final id in recentIds) {
-                    for (final category in filtered) {
-                      if (category.id == id) {
-                        recentCategories.add(category);
-                        break;
-                      }
-                    }
-                  }
-                  final selectedCategories = filtered
-                      .where((category) => category.id == formState.categoryId)
-                      .toList();
-                  final selectedCategory = selectedCategories.isEmpty
-                      ? null
-                      : selectedCategories.first;
-                  final orderedIds = <int>{};
-                  final rankedCategories = <Category>[
-                    if (selectedCategory != null &&
-                        orderedIds.add(selectedCategory.id))
-                      selectedCategory,
-                    for (final category in recentCategories)
-                      if (orderedIds.add(category.id)) category,
-                    for (final category in filtered)
-                      if (orderedIds.add(category.id)) category,
-                  ];
-
-                  final showMoreTile = rankedCategories.length > 7;
-                  final gridCategories = showMoreTile
-                      ? rankedCategories.take(7).toList()
-                      : rankedCategories;
-                  final hiddenCount =
-                      rankedCategories.length - gridCategories.length;
-
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      final crossAxisCount = constraints.maxWidth < 300 ? 3 : 4;
-                      final totalTiles =
-                          gridCategories.length + (showMoreTile ? 1 : 0);
-
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: totalTiles,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: crossAxisCount,
-                          mainAxisExtent: 88,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
                         ),
-                        itemBuilder: (context, index) {
-                          if (showMoreTile && index == gridCategories.length) {
-                            return _MoreCategoryTile(
-                              extraCount: hiddenCount,
-                              onTap: () async {
-                                final pickedId = await showCategoryPickerSheet(
-                                  context: context,
-                                  categories: rankedCategories,
-                                  selectedCategoryId: formState.categoryId,
-                                  title: 'Choose category',
-                                );
-                                if (pickedId != null) {
-                                  formNotifier.setCategory(pickedId);
-                                }
-                              },
-                            );
-                          }
-
-                          final cat = gridCategories[index];
-                          final isSelected = formState.categoryId == cat.id;
-                          return _CategoryGridTile(
-                            category: cat,
-                            isSelected: isSelected,
-                            onTap: () => formNotifier.setCategory(cat.id),
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Date Picker Card
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: const Icon(Icons.calendar_today_outlined),
-                  title: const Text('Date'),
-                  subtitle: Text(DateFormatter.fullDate(formState.date)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _pickDate(context, formState.date),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Note Input
-              TextField(
-                controller: _noteController,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  letterSpacing: -0.1,
-                ),
-                decoration: const InputDecoration(
-                  hintText: 'Note (Optional, e.g. Lunch with team)',
-                  prefixIcon: Icon(Icons.edit_note_rounded, size: 24),
-                ),
-                onChanged: formNotifier.setNote,
-              ),
-              const SizedBox(height: 24),
-
-              // Error message if any
-              if (formState.errorMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.error.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: theme.colorScheme.error.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 18,
-                        color: theme.colorScheme.error,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          formState.errorMessage!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.error,
-                            fontWeight: FontWeight.w600,
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: amountColor,
+                          letterSpacing: -1.0,
+                        ),
+                        cursorRadius: const Radius.circular(2),
+                        decoration: InputDecoration(
+                          prefixText: '${currency.symbol} ',
+                          prefixStyle: theme.textTheme.displaySmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: amountColor.withValues(alpha: 0.7),
+                            letterSpacing: -1.0,
                           ),
+                          hintText: '0.00',
+                          hintStyle: theme.textTheme.displaySmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.onSurfaceVariant,
+                            letterSpacing: -1.0,
+                          ),
+                        ),
+                        onChanged: _onAmountChanged,
+                      ),
+                      const SizedBox(height: 16),
+                      // Quick increment chips
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          children: [
+                            _QuickAmountChip(
+                              label: '+50',
+                              onTap: () => _addAmount(50),
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickAmountChip(
+                              label: '+100',
+                              onTap: () => _addAmount(100),
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickAmountChip(
+                              label: '+500',
+                              onTap: () => _addAmount(500),
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickAmountChip(
+                              label: '+1,000',
+                              onTap: () => _addAmount(1000),
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickAmountChip(
+                              label: '+5,000',
+                              onTap: () => _addAmount(5000),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-              ],
+                const SizedBox(height: 24),
 
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton.icon(
-                  onPressed: formState.isSubmitting
-                      ? null
-                      : () async {
-                          final navigator = Navigator.of(context);
-                          final selectedCategoryMatchesType =
-                              categoriesState.valueOrNull?.any(
-                                (category) =>
-                                    category.id == formState.categoryId &&
-                                    category.isIncome == isIncome,
-                              ) ??
-                              false;
-                          if (!selectedCategoryMatchesType) {
-                            formNotifier.clearCategory();
-                          }
-                          final success = await formNotifier.save(
-                            captureIdToConfirm: widget.captureIdToConfirm,
-                          );
-                          if (success && mounted) {
-                            HapticFeedback.mediumImpact();
-                            navigator.pop(true);
-                          }
-                        },
-                  icon: formState.isSubmitting
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(formState.isEditing ? Icons.check : Icons.add),
-                  label: Text(
-                    formState.isEditing ? 'Save changes' : 'Add transaction',
+                // Category Picker
+                Text(
+                  'Category',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -0.1,
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
+                const SizedBox(height: 12),
+                categoriesState.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) => Text('Error loading categories: $err'),
+                  data: (categories) {
+                    final filtered = categories
+                        .where(
+                          (c) =>
+                              c.isIncome ==
+                              (formState.type == TransactionType.income),
+                        )
+                        .toList();
+
+                    if (filtered.isEmpty) {
+                      return Text(
+                        'No categories available for this type.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      );
+                    }
+
+                    final recentIds = formState.recentCategoryIds;
+                    final recentCategories = <Category>[];
+                    for (final id in recentIds) {
+                      for (final category in filtered) {
+                        if (category.id == id) {
+                          recentCategories.add(category);
+                          break;
+                        }
+                      }
+                    }
+                    final selectedCategories = filtered
+                        .where(
+                          (category) => category.id == formState.categoryId,
+                        )
+                        .toList();
+                    final selectedCategory = selectedCategories.isEmpty
+                        ? null
+                        : selectedCategories.first;
+                    final orderedIds = <int>{};
+                    final rankedCategories = <Category>[
+                      if (selectedCategory != null &&
+                          orderedIds.add(selectedCategory.id))
+                        selectedCategory,
+                      for (final category in recentCategories)
+                        if (orderedIds.add(category.id)) category,
+                      for (final category in filtered)
+                        if (orderedIds.add(category.id)) category,
+                    ];
+
+                    final showMoreTile = rankedCategories.length > 7;
+                    final gridCategories = showMoreTile
+                        ? rankedCategories.take(7).toList()
+                        : rankedCategories;
+                    final hiddenCount =
+                        rankedCategories.length - gridCategories.length;
+
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final crossAxisCount = constraints.maxWidth < 300
+                            ? 3
+                            : 4;
+                        final totalTiles =
+                            gridCategories.length + (showMoreTile ? 1 : 0);
+
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: totalTiles,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                mainAxisExtent: 88,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
+                              ),
+                          itemBuilder: (context, index) {
+                            if (showMoreTile &&
+                                index == gridCategories.length) {
+                              return _MoreCategoryTile(
+                                extraCount: hiddenCount,
+                                onTap: () async {
+                                  final pickedId =
+                                      await showCategoryPickerSheet(
+                                        context: context,
+                                        categories: rankedCategories,
+                                        selectedCategoryId:
+                                            formState.categoryId,
+                                        title: 'Choose category',
+                                      );
+                                  if (pickedId != null) {
+                                    formNotifier.setCategory(pickedId);
+                                  }
+                                },
+                              );
+                            }
+
+                            final cat = gridCategories[index];
+                            final isSelected = formState.categoryId == cat.id;
+                            return _CategoryGridTile(
+                              category: cat,
+                              isSelected: isSelected,
+                              onTap: () => formNotifier.setCategory(cat.id),
+                            );
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
+
+                // Date Picker Card
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(Icons.calendar_today_outlined),
+                    title: const Text('Date'),
+                    subtitle: Text(DateFormatter.fullDate(formState.date)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _pickDate(context, formState.date),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Note Input
+                TextField(
+                  controller: _noteController,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    letterSpacing: -0.1,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Note (Optional, e.g. Lunch with team)',
+                    prefixIcon: Icon(Icons.edit_note_rounded, size: 24),
+                  ),
+                  onChanged: formNotifier.setNote,
+                ),
+                const SizedBox(height: 24),
+
+                // Error message if any
+                if (formState.errorMessage != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.colorScheme.error.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 18,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            formState.errorMessage!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: formState.isSubmitting
+                        ? null
+                        : () async {
+                            final navigator = Navigator.of(context);
+                            final selectedCategoryMatchesType =
+                                categoriesState.valueOrNull?.any(
+                                  (category) =>
+                                      category.id == formState.categoryId &&
+                                      category.isIncome == isIncome,
+                                ) ??
+                                false;
+                            if (!selectedCategoryMatchesType) {
+                              formNotifier.clearCategory();
+                            }
+                            final success = await formNotifier.save(
+                              captureIdToConfirm: widget.captureIdToConfirm,
+                            );
+                            if (success && mounted) {
+                              HapticFeedback.mediumImpact();
+                              navigator.pop(true);
+                            }
+                          },
+                    icon: formState.isSubmitting
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(formState.isEditing ? Icons.check : Icons.add),
+                    label: Text(
+                      formState.isEditing ? 'Save changes' : 'Add transaction',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),
@@ -549,8 +562,6 @@ class _CategoryGridTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final categoryColor = Color(category.color);
-
     return Material(
       color: isSelected
           ? colorScheme.primaryContainer
@@ -576,18 +587,10 @@ class _CategoryGridTile extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: categoryColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: CategoryIcon(
-                        iconKey: category.icon,
-                        colorValue: category.color,
-                        size: 42,
-                      ),
+                    CategoryIcon(
+                      iconKey: category.icon,
+                      colorValue: category.color,
+                      size: 36,
                     ),
                     const SizedBox(height: 6),
                     Text(

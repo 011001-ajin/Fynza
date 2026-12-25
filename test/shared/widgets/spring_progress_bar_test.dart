@@ -7,7 +7,7 @@ import 'package:fynza/shared/widgets/spring_progress_bar.dart';
 void main() {
   group('SpringProgressBar Widget Tests', () {
     testWidgets(
-      'matches Statistics budget utilization primary and tertiary theme colors',
+      'uses the expense color only when budget is exceeded',
       (tester) async {
         final sageTheme = AppTheme.buildLightTheme(style: AppThemeStyle.sage);
 
@@ -40,11 +40,12 @@ void main() {
               .color;
         }
 
+        final expenseColor = AppTheme.expenseAmountColor(Brightness.light);
         expect(await pumpAndReadColor(0.5), sageTheme.colorScheme.primary);
         expect(await pumpAndReadColor(0.85), sageTheme.colorScheme.tertiary);
         expect(
           await pumpAndReadColor(1.0, isOverBudget: true),
-          sageTheme.colorScheme.error,
+          expenseColor,
         );
 
         final trackColor = tester
@@ -80,7 +81,7 @@ void main() {
               find.byType(LinearProgressIndicator),
             )
             .color,
-        theme.colorScheme.error,
+        AppTheme.expenseAmountColor(Brightness.light),
       );
     });
   });

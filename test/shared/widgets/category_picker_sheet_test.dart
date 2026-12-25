@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fynza/core/services/currency_service.dart'
+    show sharedPreferencesProvider;
 import 'package:fynza/shared/models/category.dart';
 import 'package:fynza/shared/widgets/category_picker_sheet.dart';
 
@@ -7,6 +11,8 @@ void main() {
   testWidgets(
     'CategoryPickerSheet shrinks grid above soft keyboard without overflow',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
       tester.view.physicalSize = const Size(390, 720);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -26,22 +32,25 @@ void main() {
       int? selectedId;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(
-              size: Size(390, 720),
-              viewInsets: EdgeInsets.only(bottom: 340),
-            ),
-            child: Scaffold(
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () async {
-                    selectedId = await showCategoryPickerSheet(
-                      context: context,
-                      categories: categories,
-                    );
-                  },
-                  child: const Text('Open sheet'),
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 720),
+                viewInsets: EdgeInsets.only(bottom: 340),
+              ),
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () async {
+                      selectedId = await showCategoryPickerSheet(
+                        context: context,
+                        categories: categories,
+                      );
+                    },
+                    child: const Text('Open sheet'),
+                  ),
                 ),
               ),
             ),

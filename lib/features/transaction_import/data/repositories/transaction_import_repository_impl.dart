@@ -8,11 +8,21 @@ import '../../../../data/db/app_database.dart';
 import '../../../../shared/models/transaction_type.dart';
 import '../../domain/models/transaction_import.dart';
 import '../../domain/repositories/transaction_import_repository.dart';
+import '../services/transaction_import_template_generator.dart';
 
 class TransactionImportRepositoryImpl implements TransactionImportRepository {
   final AppDatabase _database;
 
   const TransactionImportRepositoryImpl(this._database);
+
+  static const _templateGenerator = TransactionImportTemplateGenerator();
+
+  @override
+  Uint8List buildExcelTemplate(List<ImportCategory> categories) =>
+      _templateGenerator.buildExcelTemplate(categories);
+
+  @override
+  Uint8List buildCsvTemplate() => _templateGenerator.buildCsvTemplate();
 
   @override
   Future<SpreadsheetImportTable> parseFile(

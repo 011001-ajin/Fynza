@@ -49,6 +49,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
   String? _amountInputError;
+  bool _showTypeFilter = true;
 
   @override
   void initState() {
@@ -81,123 +82,201 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final amountFormKey = GlobalKey<FormState>();
     final currency = ref.read(selectedCurrencyProvider);
 
-    final result = await showModalBottomSheet<({
-      DateTimeRange? range,
-      String minimum,
-      String maximum,
-      TimeOfDay? startTime,
-      TimeOfDay? endTime,
-    })>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            20 + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: Form(
-            key: amountFormKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-              Text('Advanced search', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final now = DateTime.now();
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(now.year + 10),
-                    initialDateRange: selectedRange,
-                  );
-                  if (picked != null) setSheetState(() => selectedRange = picked);
-                },
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: Text(selectedRange == null
-                    ? 'Any date'
-                    : '${DateFormatter.shortDate(selectedRange!.start)} – ${DateFormatter.shortDate(selectedRange!.end)}'),
+    final result =
+        await showModalBottomSheet<
+          ({
+            DateTimeRange? range,
+            String minimum,
+            String maximum,
+            TimeOfDay? startTime,
+            TimeOfDay? endTime,
+          })
+        >(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (sheetContext) => StatefulBuilder(
+            builder: (context, setSheetState) => Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                8,
+                20,
+                20 + MediaQuery.viewInsetsOf(context).bottom,
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: TextFormField(controller: _minimumAmountController, keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: _validateAmount, decoration: InputDecoration(labelText: 'Minimum amount', prefixText: '${currency.symbol} '))),
-                  const SizedBox(width: 12),
-                  Expanded(child: TextFormField(controller: _maximumAmountController, keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: _validateAmount, decoration: InputDecoration(labelText: 'Maximum amount', prefixText: '${currency.symbol} '))),
-                ],
-              ),
-              if (_amountInputError != null) ...[
-                const SizedBox(height: 4),
-                Text(_amountInputError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final value = await showTimePicker(
-                          context: context,
-                          initialTime: selectedStartTime ?? TimeOfDay.now(),
-                        );
-                        if (value != null) setSheetState(() => selectedStartTime = value);
-                      },
-                      icon: const Icon(Icons.schedule_rounded),
-                      label: Text(selectedStartTime == null ? 'Any time' : 'From ${selectedStartTime!.format(context)}'),
-                    ),
+              child: Form(
+                key: amountFormKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Advanced search',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final now = DateTime.now();
+                          final picked = await showDateRangePicker(
+                            context: context,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(now.year + 10),
+                            initialDateRange: selectedRange,
+                          );
+                          if (picked != null) {
+                            setSheetState(() => selectedRange = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: Text(
+                          selectedRange == null
+                              ? 'Any date'
+                              : '${DateFormatter.shortDate(selectedRange!.start)} – ${DateFormatter.shortDate(selectedRange!.end)}',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _minimumAmountController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              validator: _validateAmount,
+                              decoration: InputDecoration(
+                                labelText: 'Minimum amount',
+                                prefixText: '${currency.symbol} ',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _maximumAmountController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              validator: _validateAmount,
+                              decoration: InputDecoration(
+                                labelText: 'Maximum amount',
+                                prefixText: '${currency.symbol} ',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_amountInputError != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          _amountInputError!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final value = await showTimePicker(
+                                  context: context,
+                                  initialTime:
+                                      selectedStartTime ?? TimeOfDay.now(),
+                                );
+                                if (value != null) {
+                                  setSheetState(
+                                    () => selectedStartTime = value,
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.schedule_rounded),
+                              label: Text(
+                                selectedStartTime == null
+                                    ? 'Any time'
+                                    : 'From ${selectedStartTime!.format(context)}',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final value = await showTimePicker(
+                                  context: context,
+                                  initialTime:
+                                      selectedEndTime ?? TimeOfDay.now(),
+                                );
+                                if (value != null) {
+                                  setSheetState(() => selectedEndTime = value);
+                                }
+                              },
+                              icon: const Icon(Icons.schedule_rounded),
+                              label: Text(
+                                selectedEndTime == null
+                                    ? 'Any time'
+                                    : 'To ${selectedEndTime!.format(context)}',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(sheetContext, (
+                              range: null,
+                              minimum: '',
+                              maximum: '',
+                              startTime: null,
+                              endTime: null,
+                            )),
+                            child: const Text('Clear filters'),
+                          ),
+                          const Spacer(),
+                          FilledButton(
+                            onPressed: () {
+                              if (!amountFormKey.currentState!.validate()) {
+                                return;
+                              }
+                              final min = _parseAmount(
+                                _minimumAmountController.text,
+                              );
+                              final max = _parseAmount(
+                                _maximumAmountController.text,
+                              );
+                              if (min != null && max != null && min > max) {
+                                setSheetState(
+                                  () => _amountInputError =
+                                      'Minimum must not exceed maximum',
+                                );
+                                return;
+                              }
+                              Navigator.pop(sheetContext, (
+                                range: selectedRange,
+                                minimum: _minimumAmountController.text,
+                                maximum: _maximumAmountController.text,
+                                startTime: selectedStartTime,
+                                endTime: selectedEndTime,
+                              ));
+                            },
+                            child: const Text('Apply'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final value = await showTimePicker(
-                          context: context,
-                          initialTime: selectedEndTime ?? TimeOfDay.now(),
-                        );
-                        if (value != null) setSheetState(() => selectedEndTime = value);
-                      },
-                      icon: const Icon(Icons.schedule_rounded),
-                      label: Text(selectedEndTime == null ? 'Any time' : 'To ${selectedEndTime!.format(context)}'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(sheetContext, (range: null, minimum: '', maximum: '', startTime: null, endTime: null)),
-                    child: const Text('Clear filters'),
-                  ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: () {
-                      if (!amountFormKey.currentState!.validate()) return;
-                      final min = _parseAmount(_minimumAmountController.text);
-                      final max = _parseAmount(_maximumAmountController.text);
-                      if (min != null && max != null && min > max) {
-                        setSheetState(() => _amountInputError = 'Minimum must not exceed maximum');
-                        return;
-                      }
-                      Navigator.pop(sheetContext, (range: selectedRange, minimum: _minimumAmountController.text, maximum: _maximumAmountController.text, startTime: selectedStartTime, endTime: selectedEndTime));
-                    },
-                    child: const Text('Apply'),
-                  ),
-                ],
-              ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
 
     if (result == null || !mounted) return;
     setState(() {
@@ -244,9 +323,42 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     });
   }
 
+  double _filterScrollDistance = 0;
+
+  bool _handleListScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final atTop =
+        notification.metrics.pixels <=
+        notification.metrics.minScrollExtent + 0.5;
+    if (atTop) {
+      _filterScrollDistance = 0;
+      if (!_showTypeFilter && mounted) {
+        setState(() => _showTypeFilter = true);
+      }
+      return false;
+    }
+
+    if (notification is! ScrollUpdateNotification) return false;
+    _filterScrollDistance += notification.scrollDelta ?? 0;
+    if (_filterScrollDistance >= 18 && _showTypeFilter) {
+      _filterScrollDistance = 0;
+      setState(() => _showTypeFilter = false);
+    } else if (_filterScrollDistance <= -18 && !_showTypeFilter) {
+      _filterScrollDistance = 0;
+      setState(() => _showTypeFilter = true);
+    }
+    return false;
+  }
+
+  void _restoreTypeFilter() {
+    if (!_showTypeFilter) setState(() => _showTypeFilter = true);
+  }
+
   String? _validateAmount(String? value) {
     if (value == null || value.trim().isEmpty) return null;
-    if (_parseAmount(value) == null) return 'Enter a non-negative amount with up to 2 decimals';
+    if (_parseAmount(value) == null) {
+      return 'Enter a non-negative amount with up to 2 decimals';
+    }
     return null;
   }
 
@@ -292,23 +404,43 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       final date = item.transaction.date;
       final range = _advancedDateRange;
       if (range != null &&
-          (date.isBefore(DateTime(range.start.year, range.start.month, range.start.day)) ||
-              date.isAfter(DateTime(range.end.year, range.end.month, range.end.day, 23, 59, 59, 999)))) {
+          (date.isBefore(
+                DateTime(range.start.year, range.start.month, range.start.day),
+              ) ||
+              date.isAfter(
+                DateTime(
+                  range.end.year,
+                  range.end.month,
+                  range.end.day,
+                  23,
+                  59,
+                  59,
+                  999,
+                ),
+              ))) {
         return false;
       }
       final amount = item.transaction.amount;
       if (_startTime != null || _endTime != null) {
         final time = TimeOfDay.fromDateTime(date);
         final minute = time.hour * 60 + time.minute;
-        final start = _startTime == null ? 0 : _startTime!.hour * 60 + _startTime!.minute;
-        final end = _endTime == null ? 1439 : _endTime!.hour * 60 + _endTime!.minute;
+        final start = _startTime == null
+            ? 0
+            : _startTime!.hour * 60 + _startTime!.minute;
+        final end = _endTime == null
+            ? 1439
+            : _endTime!.hour * 60 + _endTime!.minute;
         final matches = start <= end
             ? minute >= start && minute <= end
             : minute >= start || minute <= end;
         if (!matches) return false;
       }
-      if (_minimumAmountCents != null && amount < _minimumAmountCents!) return false;
-      if (_maximumAmountCents != null && amount > _maximumAmountCents!) return false;
+      if (_minimumAmountCents != null && amount < _minimumAmountCents!) {
+        return false;
+      }
+      if (_maximumAmountCents != null && amount > _maximumAmountCents!) {
+        return false;
+      }
       return true;
     }).toList();
     final groups = _groupByDate(filtered);
@@ -354,8 +486,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           preferredSize: const Size.fromHeight(60),
           child: MonthSelector(
             selectedDate: selectedMonth,
-            onPrevious: monthNotifier.previousMonth,
-            onNext: monthNotifier.nextMonth,
+            onPrevious: () {
+              _restoreTypeFilter();
+              monthNotifier.previousMonth();
+            },
+            onNext: () {
+              _restoreTypeFilter();
+              monthNotifier.nextMonth();
+            },
           ),
         ),
       ),
@@ -380,7 +518,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 Expanded(
                   child: TransactionSearchBar(
                     controller: _searchController,
-                    onChanged: notifier.setSearchQuery,
+                    onChanged: (query) {
+                      _restoreTypeFilter();
+                      notifier.setSearchQuery(query);
+                    },
                     onClear: () => notifier.setSearchQuery(''),
                   ),
                 ),
@@ -389,177 +530,199 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Fluid Segmented Control Filter (All / Expenses / Income)
-          FluidSegmentedControl<TransactionType?>(
-            items: const [
-              null,
-              TransactionType.expense,
-              TransactionType.income,
-            ],
-            selectedItem: state.typeFilter,
-            onSelectedItemChanged: (type) => notifier.setTypeFilter(type),
-            labelBuilder: (type) =>
-                type == null ? 'All' : (type.isExpense ? 'Expenses' : 'Income'),
-            iconBuilder: (type) => type == null
-                ? null
-                : (type.isExpense
-                      ? Icons.arrow_upward_rounded
-                      : Icons.arrow_downward_rounded),
+          ClipRect(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _showTypeFilter
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FluidSegmentedControl<TransactionType?>(
+                          items: const [
+                            null,
+                            TransactionType.expense,
+                            TransactionType.income,
+                          ],
+                          selectedItem: state.typeFilter,
+                          onSelectedItemChanged: (type) =>
+                              notifier.setTypeFilter(type),
+                          labelBuilder: (type) => type == null
+                              ? 'All'
+                              : (type.isExpense ? 'Expenses' : 'Income'),
+                          iconBuilder: (type) => type == null
+                              ? null
+                              : (type.isExpense
+                                    ? Icons.arrow_upward_rounded
+                                    : Icons.arrow_downward_rounded),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
           ),
-          const SizedBox(height: 4),
 
           // Main Content
           Expanded(
-            child: state.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : filtered.isEmpty
-                ? (state.searchQuery.isNotEmpty || state.typeFilter != null || _hasAdvancedFilters
-                      ? EmptyState(
-                          icon: Icons.search_off_rounded,
-                          title: 'No Matching Transactions',
-                          subtitle:
-                              'Try adjusting your search query or type filter.',
-                          action: FilledButton.tonalIcon(
-                            onPressed: () {
-                              notifier.setSearchQuery('');
-                              notifier.setTypeFilter(null);
-                              _clearAdvancedFilters();
-                            },
-                            icon: const Icon(Icons.clear_rounded),
-                            label: const Text('Reset Filters'),
-                          ),
-                        )
-                      : EmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'No Transactions',
-                          subtitle:
-                              'No records found for ${DateFormatter.monthYear(selectedMonth)}',
-                          action: FilledButton.tonalIcon(
-                            onPressed: () {
-                              Navigator.of(
-                                context,
-                              ).pushNamed<void>(AppRouteNames.transactionForm);
-                            },
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add Transaction'),
-                          ),
-                        ))
-                : FadingScrollBoundary(
-                  child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      itemCount: groups.length,
-                      itemBuilder: (context, groupIndex) {
-                        final group = groups[groupIndex];
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TransactionDateHeader(
-                              date: group.date,
-                              netAmountCents: group.netAmountCents,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _handleListScroll,
+              child: state.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filtered.isEmpty
+                  ? (state.searchQuery.isNotEmpty ||
+                            state.typeFilter != null ||
+                            _hasAdvancedFilters
+                        ? EmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: 'No Matching Transactions',
+                            subtitle:
+                                'Try adjusting your search query or type filter.',
+                            action: FilledButton.tonalIcon(
+                              onPressed: () {
+                                notifier.setSearchQuery('');
+                                notifier.setTypeFilter(null);
+                                _clearAdvancedFilters();
+                              },
+                              icon: const Icon(Icons.clear_rounded),
+                              label: const Text('Reset Filters'),
                             ),
-                            const SizedBox(height: 4),
-                            ...group.items.map((item) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8.0),
-                                child: Dismissible(
-                                  key: ValueKey(item.transaction.id),
-                                  direction: DismissDirection.endToStart,
-                                  onUpdate: (details) {
-                                    if (details.reached &&
-                                        !details.previousReached) {
-                                      HapticFeedback.mediumImpact();
-                                    }
-                                  },
-                                  background: Container(
-                                    alignment: Alignment.centerRight,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.error,
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          'Delete',
-                                          style: theme.textTheme.labelLarge
-                                              ?.copyWith(
-                                                color:
-                                                    theme.colorScheme.onError,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Icon(
-                                          Icons.delete_outline_rounded,
-                                          color: theme.colorScheme.onError,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  confirmDismiss: (direction) async {
-                                    return await showDialog<bool>(
-                                      context: context,
-                                      builder: (context) => AlertDialog(
-                                        title: const Text(
-                                          'Delete Transaction?',
-                                        ),
-                                        content: const Text(
-                                          'Are you sure you want to delete this transaction?',
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.of(
-                                              context,
-                                            ).pop(false),
-                                            child: const Text('Cancel'),
+                          )
+                        : EmptyState(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'No Transactions',
+                            subtitle:
+                                'No records found for ${DateFormatter.monthYear(selectedMonth)}',
+                            action: FilledButton.tonalIcon(
+                              onPressed: () {
+                                Navigator.of(context).pushNamed<void>(
+                                  AppRouteNames.transactionForm,
+                                );
+                              },
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add Transaction'),
+                            ),
+                          ))
+                  : FadingScrollBoundary(
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        itemCount: groups.length,
+                        itemBuilder: (context, groupIndex) {
+                          final group = groups[groupIndex];
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TransactionDateHeader(
+                                date: group.date,
+                                netAmountCents: group.netAmountCents,
+                              ),
+                              const SizedBox(height: 4),
+                              ...group.items.map((item) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8.0),
+                                  child: Dismissible(
+                                    key: ValueKey(item.transaction.id),
+                                    direction: DismissDirection.endToStart,
+                                    onUpdate: (details) {
+                                      if (details.reached &&
+                                          !details.previousReached) {
+                                        HapticFeedback.mediumImpact();
+                                      }
+                                    },
+                                    background: Container(
+                                      alignment: Alignment.centerRight,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.error,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            'Delete',
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                                  color:
+                                                      theme.colorScheme.onError,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                           ),
-                                          FilledButton(
-                                            style: FilledButton.styleFrom(
-                                              backgroundColor:
-                                                  theme.colorScheme.error,
-                                            ),
-                                            onPressed: () =>
-                                                Navigator.of(context).pop(true),
-                                            child: const Text('Delete'),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: theme.colorScheme.onError,
                                           ),
                                         ],
                                       ),
-                                    );
-                                  },
-                                  onDismissed: (_) {
-                                    notifier.deleteTransaction(
-                                      item.transaction.id,
-                                    );
-                                  },
-                                  child: TransactionTile(
-                                    item: item,
-                                    onTap: () {
-                                      Navigator.of(context).pushNamed<void>(
-                                        AppRouteNames.transactionForm,
-                                        arguments: TransactionFormRouteArgs(
-                                          initial: item,
+                                    ),
+                                    confirmDismiss: (direction) async {
+                                      return await showDialog<bool>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          title: const Text(
+                                            'Delete Transaction?',
+                                          ),
+                                          content: const Text(
+                                            'Are you sure you want to delete this transaction?',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.of(
+                                                context,
+                                              ).pop(false),
+                                              child: const Text('Cancel'),
+                                            ),
+                                            FilledButton(
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor:
+                                                    theme.colorScheme.error,
+                                              ),
+                                              onPressed: () => Navigator.of(
+                                                context,
+                                              ).pop(true),
+                                              child: const Text('Delete'),
+                                            ),
+                                          ],
                                         ),
                                       );
                                     },
+                                    onDismissed: (_) {
+                                      notifier.deleteTransaction(
+                                        item.transaction.id,
+                                      );
+                                    },
+                                    child: TransactionTile(
+                                      item: item,
+                                      onTap: () {
+                                        Navigator.of(context).pushNamed<void>(
+                                          AppRouteNames.transactionForm,
+                                          arguments: TransactionFormRouteArgs(
+                                            initial: item,
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ),
-                                ),
-                              );
-                            }),
-                            const SizedBox(height: 6),
-                          ],
-                        );
-                      },
+                                );
+                              }),
+                              const SizedBox(height: 6),
+                            ],
+                          );
+                        },
+                      ),
                     ),
-                ),
+            ),
           ),
         ],
       ),

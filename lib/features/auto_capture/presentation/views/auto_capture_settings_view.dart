@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fynza/shared/widgets/fading_scroll_boundary.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/navigation/app_route_names.dart';
 import '../../../../shared/providers/app_alert_provider.dart';
 import '../../domain/models/capture_status.dart';
@@ -112,7 +113,9 @@ class _AutoCaptureSettingsViewState
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.of(context).pushNamed<void>(AppRouteNames.captureInbox);
+                Navigator.of(
+                  context,
+                ).pushNamed<void>(AppRouteNames.captureInbox);
               },
             ),
             ListTile(
@@ -161,6 +164,7 @@ class _AutoCaptureSettingsViewState
                   title: Text(sender),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
+                    color: AppTheme.expenseAmountColor(theme.brightness),
                     tooltip: 'Remove from ignored',
                     onPressed: () => viewModel.removeIgnoredSender(sender),
                   ),
@@ -172,11 +176,13 @@ class _AutoCaptureSettingsViewState
               enabled: !state.isLoading,
               leading: Icon(
                 Icons.delete_forever,
-                color: theme.colorScheme.error,
+                color: AppTheme.expenseAmountColor(theme.brightness),
               ),
               title: Text(
                 'Delete all captured data',
-                style: TextStyle(color: theme.colorScheme.error),
+                style: TextStyle(
+                  color: AppTheme.expenseAmountColor(theme.brightness),
+                ),
               ),
               subtitle: const Text('Removes all inbox items and logs'),
               trailing: state.isLoading

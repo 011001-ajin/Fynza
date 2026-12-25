@@ -31,7 +31,9 @@ void main() {
       expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
     });
 
-    testWidgets('tapping unselected item triggers onSelectedItemChanged', (tester) async {
+    testWidgets('tapping unselected item triggers onSelectedItemChanged', (
+      tester,
+    ) async {
       final items = ['All', 'Expenses', 'Income'];
       String selected = 'All';
 
@@ -64,6 +66,52 @@ void main() {
 
       expect(selected, 'Expenses');
     });
+
+    testWidgets('swiping advances one segment without wrapping', (
+      tester,
+    ) async {
+      const items = ['All', 'Expenses', 'Income'];
+      var selected = 'All';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => FluidSegmentedControl<String>(
+                items: items,
+                selectedItem: selected,
+                onSelectedItemChanged: (value) =>
+                    setState(() => selected = value),
+                labelBuilder: (item) => item,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.fling(
+        find.byType(FluidSegmentedControl<String>),
+        const Offset(-180, 0),
+        900,
+      );
+      await tester.pumpAndSettle();
+      expect(selected, 'Expenses');
+
+      await tester.fling(
+        find.byType(FluidSegmentedControl<String>),
+        const Offset(-180, 0),
+        900,
+      );
+      await tester.pumpAndSettle();
+      expect(selected, 'Income');
+
+      await tester.fling(
+        find.byType(FluidSegmentedControl<String>),
+        const Offset(-180, 0),
+        900,
+      );
+      await tester.pumpAndSettle();
+      expect(selected, 'Income');
+    });
   });
 }
-

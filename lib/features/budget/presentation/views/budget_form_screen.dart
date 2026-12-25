@@ -214,28 +214,26 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: selectedCategory != null
-                                    ? Color(
-                                        selectedCategory.color,
-                                      ).withValues(alpha: 0.18)
-                                    : theme.colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(11),
+                            if (selectedCategory != null)
+                              CategoryIcon(
+                                iconKey: selectedCategory.icon,
+                                colorValue: selectedCategory.color,
+                                size: 40,
+                              )
+                            else
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color:
+                                      theme.colorScheme.surfaceContainerHighest,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.category_outlined,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
-                              child: selectedCategory != null
-                                  ? CategoryIcon(
-                                      iconKey: selectedCategory.icon,
-                                      colorValue: selectedCategory.color,
-                                      size: 22,
-                                    )
-                                  : Icon(
-                                      Icons.category_outlined,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(

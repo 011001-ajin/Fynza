@@ -50,18 +50,10 @@ class BudgetCard extends ConsumerWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Color(category.color).withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: CategoryIcon(
-                    iconKey: category.icon,
-                    colorValue: category.color,
-                    size: 42,
-                  ),
+                CategoryIcon(
+                  iconKey: category.icon,
+                  colorValue: category.color,
+                  size: 40,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -145,7 +137,7 @@ class BudgetCard extends ConsumerWidget {
                     tooltip: 'Delete budget',
                     onPressed: onDelete,
                     icon: const Icon(Icons.delete_outline_rounded),
-                    color: theme.colorScheme.error,
+                    color: AppTheme.expenseAmountColor(theme.brightness),
                     iconSize: 20,
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints.tightFor(
@@ -174,18 +166,10 @@ class BudgetCard extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 18,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: Color(category.color).withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: CategoryIcon(
-                        iconKey: category.icon,
-                        colorValue: category.color,
-                        size: 42,
-                      ),
+                    CategoryIcon(
+                      iconKey: category.icon,
+                      colorValue: category.color,
+                      size: 18,
                     ),
                     const Spacer(),
                     if (onDelete != null)
@@ -193,7 +177,7 @@ class BudgetCard extends ConsumerWidget {
                         tooltip: 'Delete budget',
                         onPressed: onDelete,
                         icon: const Icon(Icons.delete_outline_rounded),
-                        color: theme.colorScheme.error,
+                        color: AppTheme.expenseAmountColor(theme.brightness),
                         iconSize: 16,
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
@@ -278,18 +262,10 @@ class BudgetCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Color(category.color).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: CategoryIcon(
-                      iconKey: category.icon,
-                      colorValue: category.color,
-                      size: 42,
-                    ),
+                  CategoryIcon(
+                    iconKey: category.icon,
+                    colorValue: category.color,
+                    size: 36,
                   ),
                   const Spacer(),
                   Container(
@@ -315,7 +291,7 @@ class BudgetCard extends ConsumerWidget {
                       tooltip: 'Delete budget',
                       onPressed: onDelete,
                       icon: const Icon(Icons.delete_outline_rounded),
-                      color: theme.colorScheme.error,
+                      color: AppTheme.expenseAmountColor(theme.brightness),
                       iconSize: 20,
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints.tightFor(

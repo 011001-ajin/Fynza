@@ -7,6 +7,7 @@ class FluidSegmentedControl<T> extends StatelessWidget {
   final String Function(T item) labelBuilder;
   final IconData? Function(T item)? iconBuilder;
   final EdgeInsetsGeometry padding;
+  final bool enableSwipeNavigation;
 
   const FluidSegmentedControl({
     super.key,
@@ -16,6 +17,7 @@ class FluidSegmentedControl<T> extends StatelessWidget {
     required this.labelBuilder,
     this.iconBuilder,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    this.enableSwipeNavigation = true,
   });
 
   @override
@@ -28,7 +30,7 @@ class FluidSegmentedControl<T> extends StatelessWidget {
       padding: padding,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragEnd: items.length < 2
+        onHorizontalDragEnd: !enableSwipeNavigation || items.length < 2
             ? null
             : (details) {
                 final velocity = details.primaryVelocity ?? 0;
@@ -56,18 +58,14 @@ class FluidSegmentedControl<T> extends StatelessWidget {
                   return Stack(
                     children: [
                       if (selectedIndex >= 0)
-                        AnimatedPositioned(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOut,
-                          left: segmentWidth * selectedIndex,
+                        Positioned(
+                          left: 0,
                           top: 0,
                           bottom: 0,
                           width: segmentWidth,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                          child: _SlidingSelectionIndicator(
+                            targetOffset: segmentWidth * selectedIndex,
+                            color: colors.primaryContainer,
                           ),
                         ),
                       Row(
@@ -114,8 +112,8 @@ class FluidSegmentedControl<T> extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
               style: Theme.of(context).textTheme.labelLarge!.copyWith(
                 color: color,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -143,4 +141,72 @@ class FluidSegmentedControl<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SlidingSelectionIndicator extends StatefulWidget {
+  final double targetOffset;
+  final Color color;
+
+  const _SlidingSelectionIndicator({
+    required this.targetOffset,
+    required this.color,
+  });
+
+  @override
+  State<_SlidingSelectionIndicator> createState() =>
+      _SlidingSelectionIndicatorState();
+}
+
+class _SlidingSelectionIndicatorState extends State<_SlidingSelectionIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late double _startOffset;
+  late double _endOffset;
+
+  @override
+  void initState() {
+    super.initState();
+    _startOffset = widget.targetOffset;
+    _endOffset = widget.targetOffset;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      value: 1,
+    );
+  }
+
+  double get _currentOffset => Tween<double>(
+    begin: _startOffset,
+    end: _endOffset,
+  ).transform(Curves.easeOutCubic.transform(_controller.value));
+
+  @override
+  void didUpdateWidget(covariant _SlidingSelectionIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.targetOffset == widget.targetOffset) return;
+    _startOffset = _currentOffset;
+    _endOffset = widget.targetOffset;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: widget.color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+    ),
+    builder: (context, child) => Transform.translate(
+      offset: Offset(_currentOffset, 0),
+      child: child,
+    ),
+  );
 }

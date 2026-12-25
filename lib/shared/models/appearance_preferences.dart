@@ -20,6 +20,25 @@ enum ScreenViewMode {
   }
 }
 
+enum CategoryIconShape {
+  circle('Circle'),
+  square('Square'),
+  roundedSquare('Rounded square'),
+  squircle('Squircle'),
+  hexagon('Hexagon'),
+  diamond('Diamond');
+
+  final String label;
+
+  const CategoryIconShape(this.label);
+
+  static CategoryIconShape fromName(String? name) =>
+      CategoryIconShape.values.firstWhere(
+        (shape) => shape.name == name,
+        orElse: () => CategoryIconShape.roundedSquare,
+      );
+}
+
 /// Persisted visibility, color style, and typography settings for Fynza.
 class AppearancePreferences {
   static const int dashboardOptionCount = 10;
@@ -88,6 +107,7 @@ class AppearancePreferences {
   final int budgetGridColumns;
   final ScreenViewMode categoryViewMode;
   final int categoryGridColumns;
+  final CategoryIconShape categoryIconShape;
 
   static int _normalizeGridColumns(int columns) {
     if (columns == responsiveGridColumns) return responsiveGridColumns;
@@ -138,6 +158,7 @@ class AppearancePreferences {
     this.budgetGridColumns = responsiveGridColumns,
     this.categoryViewMode = ScreenViewMode.grid,
     this.categoryGridColumns = responsiveGridColumns,
+    this.categoryIconShape = CategoryIconShape.roundedSquare,
   });
 
   bool get hasDeviceFont =>
@@ -284,6 +305,7 @@ class AppearancePreferences {
     int? budgetGridColumns,
     ScreenViewMode? categoryViewMode,
     int? categoryGridColumns,
+    CategoryIconShape? categoryIconShape,
   }) {
     return AppearancePreferences(
       themeStyle: themeStyle ?? this.themeStyle,
@@ -368,6 +390,7 @@ class AppearancePreferences {
       categoryGridColumns: _normalizeGridColumns(
         categoryGridColumns ?? this.categoryGridColumns,
       ),
+      categoryIconShape: categoryIconShape ?? this.categoryIconShape,
     );
   }
 
@@ -415,6 +438,7 @@ class AppearancePreferences {
     'budgetGridColumns': budgetGridColumns,
     'categoryViewMode': categoryViewMode.name,
     'categoryGridColumns': categoryGridColumns,
+    'categoryIconShape': categoryIconShape.name,
   };
 
   String encode() => jsonEncode(toJson());
@@ -511,6 +535,9 @@ class AppearancePreferences {
         'categoryGridColumns',
         responsiveGridColumns,
       ),
+      categoryIconShape: CategoryIconShape.fromName(
+        json['categoryIconShape'] as String?,
+      ),
     );
   }
 
@@ -580,7 +607,8 @@ class AppearancePreferences {
           budgetViewMode == other.budgetViewMode &&
           budgetGridColumns == other.budgetGridColumns &&
           categoryViewMode == other.categoryViewMode &&
-          categoryGridColumns == other.categoryGridColumns;
+          categoryGridColumns == other.categoryGridColumns &&
+          categoryIconShape == other.categoryIconShape;
 
   @override
   int get hashCode => Object.hashAll([
@@ -627,5 +655,6 @@ class AppearancePreferences {
     budgetGridColumns,
     categoryViewMode,
     categoryGridColumns,
+    categoryIconShape,
   ]);
 }

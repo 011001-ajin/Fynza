@@ -144,8 +144,6 @@ class _CategoryPickerBottomSheetState
                                   category.id == widget.selectedCategoryId;
                               final isMarked = widget.markedCategoryIds
                                   .contains(category.id);
-                              final categoryColor = Color(category.color);
-
                               return Material(
                                 color: isSelected
                                     ? colorScheme.primaryContainer
@@ -174,20 +172,10 @@ class _CategoryPickerBottomSheetState
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Container(
-                                                width: 48,
-                                                height: 48,
-                                                decoration: BoxDecoration(
-                                                  color: categoryColor
-                                                      .withValues(alpha: 0.16),
-                                                  borderRadius:
-                                                      BorderRadius.circular(11),
-                                                ),
-                                                child: CategoryIcon(
-                                                  iconKey: category.icon,
-                                                  colorValue: category.color,
-                                                  size: 42,
-                                                ),
+                                              CategoryIcon(
+                                                iconKey: category.icon,
+                                                colorValue: category.color,
+                                                size: 48,
                                               ),
                                               const SizedBox(height: 6),
                                               Text(

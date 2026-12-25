@@ -8,6 +8,10 @@ abstract interface class TransactionImportRepository {
 
   Future<List<ImportCategory>> getCategories();
 
+  Uint8List buildExcelTemplate(List<ImportCategory> categories);
+
+  Uint8List buildCsvTemplate();
+
   Map<ImportColumn, int?> suggestColumns(List<String> headers);
 
   Set<String> getSourceCategories(SpreadsheetImportTable table, int? column);

@@ -31,6 +31,36 @@ void main() {
     }
   });
 
+  test('page and button transitions use the app motion timings', () {
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      expect(
+        theme.pageTransitionsTheme.builders.values,
+        everyElement(isA<FynzaPageTransitionsBuilder>()),
+      );
+      expect(
+        theme.filledButtonTheme.style?.animationDuration,
+        const Duration(milliseconds: 160),
+      );
+      expect(
+        theme.outlinedButtonTheme.style?.animationDuration,
+        const Duration(milliseconds: 160),
+      );
+      expect(
+        theme.textButtonTheme.style?.animationDuration,
+        const Duration(milliseconds: 160),
+      );
+      expect(
+        theme.iconButtonTheme.style?.animationDuration,
+        const Duration(milliseconds: 160),
+      );
+    }
+
+    expect(
+      const FynzaPageTransitionsBuilder().transitionDuration,
+      const Duration(milliseconds: 220),
+    );
+  });
+
   test('dark surfaces retain a visible tint from the selected palette', () {
     const palette = DynamicColorPalette(
       seedColorValue: 0xFF8E61C9,

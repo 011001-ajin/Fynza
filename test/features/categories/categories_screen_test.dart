@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fynza/core/di/database_provider.dart';
 import 'package:fynza/core/services/currency_service.dart';
+import 'package:fynza/core/theme/app_theme.dart';
 import 'package:fynza/features/categories/domain/repositories/category_repository.dart';
 import 'package:fynza/features/categories/presentation/views/categories_screen.dart';
+import 'package:fynza/features/categories/presentation/views/category_form_screen.dart';
 import 'package:fynza/shared/models/appearance_preferences.dart';
 import 'package:fynza/shared/models/category.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,7 +59,11 @@ void main() {
   testWidgets(
     'shows categories in a square grid and keeps the new form route',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        'app_appearance_preferences': const AppearancePreferences(
+          categoryIconShape: CategoryIconShape.hexagon,
+        ).encode(),
+      });
       final prefs = await SharedPreferences.getInstance();
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
@@ -94,6 +100,17 @@ void main() {
 
       expect(find.text('Groceries'), findsOneWidget);
       expect(find.text('Salary'), findsNothing);
+      expect(
+        tester
+            .widget<Icon>(
+              find.descendant(
+                of: find.byTooltip('Delete Groceries'),
+                matching: find.byIcon(Icons.delete_outline_rounded),
+              ),
+            )
+            .color,
+        AppTheme.expenseAmountColor(Brightness.light),
+      );
       final grid = tester.widget<GridView>(find.byType(GridView));
       final delegate =
           grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
@@ -103,6 +120,17 @@ void main() {
       await tester.tap(find.text('Groceries'));
       await tester.pumpAndSettle();
       expect(find.text('Edit category'), findsOneWidget);
+      final categoryForm = tester.widget<CategoryFormScreen>(
+        find.byType(CategoryFormScreen),
+      );
+      expect(categoryForm.iconShape, CategoryIconShape.hexagon);
+      final iconOptionClip = tester.widget<ClipPath>(
+        find.byKey(const ValueKey('category-icon-option-hexagon-restaurant')),
+      );
+      final iconOptionPath = iconOptionClip.clipper!.getClip(
+        const Size(48, 48),
+      );
+      expect(iconOptionPath.contains(const Offset(1, 1)), isFalse);
       expect(
         tester
             .widget<TextFormField>(find.byType(TextFormField))

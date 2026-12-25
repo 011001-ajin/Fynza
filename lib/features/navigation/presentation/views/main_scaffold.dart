@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,6 +24,8 @@ class MainScaffold extends ConsumerStatefulWidget {
 class _MainScaffoldState extends ConsumerState<MainScaffold>
     with WidgetsBindingObserver {
   _MainDestination _selectedDestination = _MainDestination.dashboard;
+  _MainDestination? _previousDestination;
+  Timer? _tabTransitionTimer;
 
   @override
   void initState() {
@@ -38,6 +42,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
 
   @override
   void dispose() {
+    _tabTransitionTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -106,7 +111,22 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
                       .toList(growable: false),
                 ),
               Expanded(
-                child: IndexedStack(index: screenIndex, children: screens),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (var index = 0; index < screens.length; index++)
+                      _buildAnimatedScreen(
+                        index: index,
+                        selectedIndex: screenIndex,
+                        previousIndex: _previousDestination == null
+                            ? null
+                            : _MainDestination.values.indexOf(
+                                _previousDestination!,
+                              ),
+                        screen: screens[index],
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -137,6 +157,55 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
     );
   }
 
+  Widget _buildAnimatedScreen({
+    required int index,
+    required int selectedIndex,
+    required int? previousIndex,
+    required Widget screen,
+  }) {
+    final isCurrent = index == selectedIndex;
+    final isLeaving = previousIndex == index && previousIndex != selectedIndex;
+    final isVisible = isCurrent || isLeaving;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    final enteringFromRight = previousIndex == null
+        ? index > selectedIndex
+        : selectedIndex > previousIndex;
+    final offset = isCurrent
+        ? Offset.zero
+        : isLeaving
+        ? (selectedIndex > index
+              ? const Offset(-0.025, 0)
+              : const Offset(0.025, 0))
+        : (enteringFromRight
+              ? const Offset(0.025, 0)
+              : const Offset(-0.025, 0));
+
+    return Positioned.fill(
+      child: Offstage(
+        offstage: !isVisible,
+        child: TickerMode(
+          enabled: isVisible,
+          child: IgnorePointer(
+            ignoring: !isCurrent,
+            child: AnimatedSlide(
+              offset: offset,
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: isCurrent ? 1 : 0,
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                child: screen,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildScreen(_MainDestination destination) => switch (destination) {
     _MainDestination.dashboard => DashboardScreen(
       onNavigateToTransactions: () =>
@@ -151,7 +220,16 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
   };
 
   void _selectDestination(_MainDestination destination) {
-    setState(() => _selectedDestination = destination);
+    if (destination == _selectedDestination) return;
+    _tabTransitionTimer?.cancel();
+    setState(() {
+      _previousDestination = _selectedDestination;
+      _selectedDestination = destination;
+    });
+    _tabTransitionTimer = Timer(const Duration(milliseconds: 240), () {
+      if (!mounted) return;
+      setState(() => _previousDestination = null);
+    });
   }
 
   void _navigateToDestination(_MainDestination destination) {

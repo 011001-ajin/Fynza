@@ -189,6 +189,16 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FynzaPageTransitionsBuilder(),
+          TargetPlatform.iOS: FynzaPageTransitionsBuilder(),
+          TargetPlatform.macOS: FynzaPageTransitionsBuilder(),
+          TargetPlatform.windows: FynzaPageTransitionsBuilder(),
+          TargetPlatform.linux: FynzaPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FynzaPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: colorScheme,
       fontFamily: fontFamily,
       scaffoldBackgroundColor: surfaceColor,
@@ -221,16 +231,24 @@ class AppTheme {
         style: FilledButton.styleFrom(
           shape: const StadiumBorder(),
           minimumSize: const Size(48, 48),
+          animationDuration: const Duration(milliseconds: 160),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           shape: const StadiumBorder(),
           minimumSize: const Size(48, 48),
+          animationDuration: const Duration(milliseconds: 160),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          animationDuration: const Duration(milliseconds: 160),
+        ),
+      ),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(animationDuration: Duration(milliseconds: 160)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -396,6 +414,50 @@ class AppTheme {
       labelLarge: adjustStyle(themed.labelLarge, weight: bodyWeight),
       labelMedium: adjustStyle(themed.labelMedium, weight: bodyWeight),
       labelSmall: adjustStyle(themed.labelSmall, weight: bodyWeight),
+    );
+  }
+}
+
+class FynzaPageTransitionsBuilder extends PageTransitionsBuilder {
+  const FynzaPageTransitionsBuilder();
+
+  static const duration = Duration(milliseconds: 220);
+
+  @override
+  Duration get transitionDuration => duration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+
+    final enter = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final cover = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeInCubic,
+    );
+
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0, end: 1).animate(enter),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.025),
+          end: Offset.zero,
+        ).animate(enter),
+        child: FadeTransition(
+          opacity: Tween<double>(begin: 1, end: 0.94).animate(cover),
+          child: child,
+        ),
+      ),
     );
   }
 }

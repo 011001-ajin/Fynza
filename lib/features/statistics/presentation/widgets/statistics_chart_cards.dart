@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/chart_color_palette.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/app_currency.dart';
@@ -695,7 +696,7 @@ class BudgetUtilizationChartCard extends StatelessWidget {
                         LinearProgressIndicator(
                           value: item.progress,
                           color: item.isOverBudget
-                              ? theme.colorScheme.error
+                              ? AppTheme.expenseAmountColor(theme.brightness)
                               : (item.progress >= 0.8
                                     ? theme.colorScheme.tertiary
                                     : theme.colorScheme.primary),
@@ -710,7 +711,9 @@ class BudgetUtilizationChartCard extends StatelessWidget {
                             child: Text(
                               'Over by ${CurrencyFormatter.formatCents(item.spentCents - item.budget.amountLimit, currency)}',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.error,
+                                color: AppTheme.expenseAmountColor(
+                                  theme.brightness,
+                                ),
                               ),
                             ),
                           ),

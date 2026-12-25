@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/category_palette.dart';
+import '../models/appearance_preferences.dart';
+import '../providers/theme_provider.dart';
 
-class CategoryIcon extends StatelessWidget {
+class CategoryIcon extends ConsumerWidget {
   static const String customIconPrefix = 'custom:';
 
   final String iconKey;
   final int colorValue;
   final double size;
+  final CategoryIconShape? shape;
 
   const CategoryIcon({
     super.key,
     required this.iconKey,
     required this.colorValue,
     this.size = 40,
+    this.shape,
   });
 
   static IconData getIconData(String key) {
@@ -90,32 +95,96 @@ class CategoryIcon extends StatelessWidget {
       '$customIconPrefix${value.trim()}';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final color = Color(colorValue);
+    final iconShape = shape ?? _readSelectedShape(ref);
     final customValue = isCustomIcon(iconKey)
         ? customIconValue(iconKey).trim()
         : '';
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
+    return ClipPath(
+      clipper: CategoryIconShapeClipper(iconShape, size),
+      child: Container(
+        width: size,
+        height: size,
         color: color.withValues(alpha: 0.15),
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: customValue.isEmpty
-            ? Icon(getIconData(iconKey), color: color, size: size * 0.55)
-            : Text(
-                customValue,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: color,
-                  fontSize: size * 0.65,
-                  height: 1,
+        child: Center(
+          child: customValue.isEmpty
+              ? Icon(getIconData(iconKey), color: color, size: size * 0.55)
+              : Text(
+                  customValue,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: size * 0.65,
+                    height: 1,
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
+
+  CategoryIconShape _readSelectedShape(WidgetRef ref) => ref.watch(
+    appearancePreferencesProvider.select(
+      (preferences) => preferences.categoryIconShape,
+    ),
+  );
+}
+
+class CategoryIconShapeClipper extends CustomClipper<Path> {
+  final CategoryIconShape shape;
+  final double size;
+
+  const CategoryIconShapeClipper(this.shape, this.size);
+
+  @override
+  Path getClip(Size clipSize) {
+    final rect = Offset.zero & clipSize;
+    final path = Path();
+    switch (shape) {
+      case CategoryIconShape.circle:
+        path.addOval(rect);
+        break;
+      case CategoryIconShape.square:
+        path.addRect(rect);
+        break;
+      case CategoryIconShape.roundedSquare:
+        path.addRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(size * 0.22)),
+        );
+        break;
+      case CategoryIconShape.squircle:
+        path.addPath(
+          ContinuousRectangleBorder(
+            borderRadius: BorderRadius.circular(size * 0.3),
+          ).getOuterPath(rect),
+          Offset.zero,
+        );
+        break;
+      case CategoryIconShape.hexagon:
+        path
+          ..moveTo(size * 0.25, 0)
+          ..lineTo(size * 0.75, 0)
+          ..lineTo(size, size * 0.5)
+          ..lineTo(size * 0.75, size)
+          ..lineTo(size * 0.25, size)
+          ..lineTo(0, size * 0.5)
+          ..close();
+        break;
+      case CategoryIconShape.diamond:
+        path
+          ..moveTo(size * 0.5, 0)
+          ..lineTo(size, size * 0.5)
+          ..lineTo(size * 0.5, size)
+          ..lineTo(0, size * 0.5)
+          ..close();
+        break;
+    }
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CategoryIconShapeClipper oldClipper) =>
+      oldClipper.shape != shape || oldClipper.size != size;
 }
